@@ -1,0 +1,4 @@
+# Cegah eksekusi script di folder upload
+php_flag engine off
+RemoveHandler .php .phtml .php3 .php5
+Options -ExecCGI -Indexes
