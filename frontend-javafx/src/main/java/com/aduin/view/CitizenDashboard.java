@@ -1,7 +1,6 @@
 
 package com.aduin.view;
 
-import com.aduin.ADUIN;
 import com.aduin.service.ApiClient;
 
 import com.google.gson.JsonArray;
@@ -28,6 +27,16 @@ import javafx.stage.Stage;
 import javafx.util.StringConverter;
 
 public class CitizenDashboard {
+
+    private final Runnable onLogout;
+
+    public CitizenDashboard() {
+        this(() -> {});
+    }
+
+    public CitizenDashboard(Runnable onLogout) {
+        this.onLogout = onLogout;
+    }
 
     private final String NAVY = "#173B63";
     private final String TEAL = "#2A9D8F";
@@ -1520,12 +1529,7 @@ public class CitizenDashboard {
             if (response == ButtonType.OK) {
 
                 ApiClient.clearSession();
-
-                try {
-                    new ADUIN().start(stage);
-                } catch (Exception ex) {
-                    showAlert("Error", ex.getMessage());
-                }
+                onLogout.run();
             }
         });
     }

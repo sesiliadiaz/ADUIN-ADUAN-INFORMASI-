@@ -2,13 +2,14 @@
 package com.aduin;
 
 import com.aduin.view.CitizenDashboard;
+import com.aduin.view.OfficerDashboard;
+import com.aduin.view.AdminDashboard;
 import com.aduin.service.ApiClient;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import java.net.http.HttpResponse;
-import java.io.IOException;
 
 import javafx.application.Application;
 import javafx.concurrent.Task;
@@ -75,7 +76,6 @@ public class ADUIN extends Application {
                 "Belum memiliki akun? Daftar di sini"
         );
 
-        // Proses login ke backend PHP
         loginButton.setOnAction(event -> {
 
             String email = emailField.getText().trim();
@@ -93,7 +93,6 @@ public class ADUIN extends Application {
             loginButton.setDisable(true);
             loginButton.setText("MEMPROSES...");
 
-            // Membuat request login di background thread
             Task<JsonObject> loginTask = new Task<>() {
 
                 @Override
@@ -138,43 +137,65 @@ public class ADUIN extends Application {
                 }
 
                 try {
-                    JsonObject data = result.getAsJsonObject("data");
-                    JsonObject user = data.getAsJsonObject("user");
 
+                    JsonObject data =
+                            result.getAsJsonObject("data");
+
+                    JsonObject user =
+                            data.getAsJsonObject("user");
+
+                    String id = user.get("id").getAsString();
                     String name = user.get("name").getAsString();
                     String role = user.get("role").getAsString();
 
                     switch (role) {
 
                         case "Citizen":
+
                             showAlert(
                                     Alert.AlertType.INFORMATION,
                                     "Login Berhasil",
                                     "Selamat datang, " + name + "!"
                             );
 
-                            new CitizenDashboard().show(primaryStage);
+                            // Callback Logout Citizen
+                            new CitizenDashboard(
+                                    () -> showLoginPage()
+                            ).show(primaryStage);
+
                             break;
 
                         case "Officer":
+
                             showAlert(
                                     Alert.AlertType.INFORMATION,
                                     "Login Berhasil",
-                                    "Selamat datang, " + name
-                                    + "!\nDashboard Officer akan dikembangkan."
+                                    "Selamat datang, " + name + "!"
                             );
+
+                            new OfficerDashboard(
+                                    id,
+                                    () -> showLoginPage()
+                            ).show(primaryStage);
+
                             break;
 
                         case "Admin":
+
                             showAlert(
                                     Alert.AlertType.INFORMATION,
                                     "Login Berhasil",
-                                    "Selamat datang, " + name
-                                    + "!\nDashboard Admin akan dikembangkan."
+                                    "Selamat datang, " + name + "!"
                             );
+
+                            new AdminDashboard(
+                                    () -> showLoginPage()
+                            ).show(primaryStage);
+
                             break;
 
                         default:
+
                             showAlert(
                                     Alert.AlertType.ERROR,
                                     "Role Tidak Dikenali",
@@ -183,10 +204,12 @@ public class ADUIN extends Application {
                     }
 
                 } catch (Exception ex) {
+
                     showAlert(
                             Alert.AlertType.ERROR,
                             "Kesalahan Data",
-                            "Respons login tidak dapat dibaca."
+                            "Respons login tidak dapat dibaca: "
+                            + ex.getMessage()
                     );
                 }
             });
@@ -296,6 +319,7 @@ public class ADUIN extends Application {
 
         // Registrasi masih menggunakan validasi lokal.
         // Integrasi register.php dilakukan pada tahap berikutnya.
+
         registerButton.setOnAction(event -> {
 
             String name = nameField.getText().trim();
@@ -372,8 +396,11 @@ public class ADUIN extends Application {
         );
 
         showPage(
-                leftPanel, rightPanel,
-                "ADUIN - Registrasi", 900, 650
+                leftPanel,
+                rightPanel,
+                "ADUIN - Registrasi",
+                900,
+                650
         );
     }
 
@@ -412,7 +439,10 @@ public class ADUIN extends Application {
         accent.setTextFill(Color.web("#69D3C5"));
 
         panel.getChildren().addAll(
-                logo, tagline, description, accent
+                logo,
+                tagline,
+                description,
+                accent
         );
 
         return panel;
@@ -421,72 +451,90 @@ public class ADUIN extends Application {
     // ================= COMPONENT HELPERS =================
 
     private Label createLabel(String text) {
+
         Label label = new Label(text);
         label.setFont(Font.font("Arial", FontWeight.BOLD, 13));
         label.setTextFill(Color.web(TEXT));
+
         return label;
     }
 
     private TextField createTextField(String prompt) {
+
         TextField field = new TextField();
         field.setPromptText(prompt);
         field.setPrefHeight(42);
         field.setMaxWidth(Double.MAX_VALUE);
+
         field.setStyle(
                 "-fx-background-radius: 7;"
                 + "-fx-border-radius: 7;"
                 + "-fx-border-color: #D5DCE5;"
                 + "-fx-padding: 10;"
         );
+
         return field;
     }
 
     private PasswordField createPasswordField(String prompt) {
+
         PasswordField field = new PasswordField();
         field.setPromptText(prompt);
         field.setPrefHeight(42);
         field.setMaxWidth(Double.MAX_VALUE);
+
         field.setStyle(
                 "-fx-background-radius: 7;"
                 + "-fx-border-radius: 7;"
                 + "-fx-border-color: #D5DCE5;"
                 + "-fx-padding: 10;"
         );
+
         return field;
     }
 
     private Button createButton(String text, String color) {
+
         Button button = new Button(text);
         button.setPrefWidth(Double.MAX_VALUE);
         button.setPrefHeight(45);
         button.setFont(Font.font("Arial", FontWeight.BOLD, 14));
         button.setTextFill(Color.WHITE);
+
         button.setStyle(
                 "-fx-background-color: " + color + ";"
                 + "-fx-background-radius: 7;"
                 + "-fx-cursor: hand;"
         );
+
         return button;
     }
 
     private Label createLink(String text) {
+
         Label label = new Label(text);
         label.setFont(Font.font("Arial", 13));
         label.setTextFill(Color.web(TEAL));
         label.setStyle("-fx-cursor: hand;");
+
         return label;
     }
 
     private Label createFooter() {
+
         Label footer = new Label("ADUIN - Aduan & Informasi");
         footer.setFont(Font.font("Arial", 11));
         footer.setTextFill(Color.web("#999999"));
+
         return footer;
     }
 
     private void showAlert(
-            Alert.AlertType type, String title, String message
+            Alert.AlertType type,
+            String title,
+            String message
     ) {
+
         Alert alert = new Alert(type);
         alert.setTitle(title);
         alert.setHeaderText(null);
@@ -503,6 +551,7 @@ public class ADUIN extends Application {
             int width,
             int height
     ) {
+
         HBox root = new HBox(leftPanel, rightPanel);
 
         root.setBackground(
