@@ -1,0 +1,8 @@
+# JavaFX / Maven
+frontend-javafx/target/
+frontend-javafx/nbproject/private/
+*.class
+
+# IDE
+.idea/
+.vscode/
