@@ -9,6 +9,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import java.net.http.HttpResponse;
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -23,6 +26,7 @@ import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.util.StringConverter;
 
@@ -89,6 +93,7 @@ public class CitizenDashboard {
         Button dashboardBtn = menuButton("Dashboard");
         Button createBtn = menuButton("Ajukan Pengaduan");
         Button listBtn = menuButton("Pengaduan Saya");
+        Button evidenceBtn = menuButton("Upload Bukti");
         Button trackingBtn = menuButton("Tracking Status");
         Button confirmBtn = menuButton("Konfirmasi Penyelesaian");
         Button logoutBtn = menuButton("Logout");
@@ -96,13 +101,14 @@ public class CitizenDashboard {
         dashboardBtn.setOnAction(event -> showDashboard());
         createBtn.setOnAction(event -> showComplaintForm());
         listBtn.setOnAction(event -> showMyComplaints());
+        evidenceBtn.setOnAction(event -> showEvidenceUpload());
         trackingBtn.setOnAction(event -> showTracking());
         confirmBtn.setOnAction(event -> showConfirmation());
         logoutBtn.setOnAction(event -> logout());
 
         sidebar.getChildren().addAll(
             logo, subtitle, new Separator(),
-            dashboardBtn, createBtn, listBtn,
+            dashboardBtn, createBtn, listBtn, evidenceBtn,
             trackingBtn, confirmBtn, spacer, logoutBtn
         );
 
@@ -555,6 +561,14 @@ public class CitizenDashboard {
             info.setWrapText(true);
             info.setTextFill(Color.web("#778494"));
 
+            List<Path> selectedEvidence = new ArrayList<>();
+            Label evidenceLabel = new Label("Belum ada bukti dipilih.");
+            evidenceLabel.setWrapText(true);
+            Button evidenceButton = new Button("Pilih Bukti (maks. 5 file)");
+            evidenceButton.setOnAction(
+                e -> chooseEvidenceFiles(selectedEvidence, evidenceLabel)
+            );
+
             Button submitButton =
                 actionButton("Kirim Pengaduan", TEAL);
 
@@ -607,7 +621,7 @@ public class CitizenDashboard {
 
                 submitComplaint(
                     title, description, categoryId,
-                    institutionId, location, submitButton
+                    institutionId, location, selectedEvidence, submitButton
                 );
             });
 
@@ -624,6 +638,9 @@ public class CitizenDashboard {
                 locationField,
                 formLabel("Deskripsi Pengaduan"),
                 descriptionField,
+                formLabel("Bukti Pendukung (opsional)"),
+                evidenceButton,
+                evidenceLabel,
                 info,
                 submitButton
             );
@@ -651,6 +668,7 @@ public class CitizenDashboard {
         int categoryId,
         int institutionId,
         String location,
+        List<Path> evidence,
         Button submitButton
     ) {
 
@@ -672,7 +690,7 @@ public class CitizenDashboard {
 
                 HttpResponse<String> response =
                     ApiClient.postMultipart(
-                        "complaints/create.php", fields
+                        "complaints/create.php", fields, evidence
                     );
 
                 JsonObject result =
@@ -778,6 +796,213 @@ public class CitizenDashboard {
         Thread thread = new Thread(task);
         thread.setDaemon(true);
         thread.start();
+    }
+
+    // ================= UNGGAH BUKTI =================
+
+    private void showEvidenceUpload() {
+        setContent(
+            "Upload Bukti Pengaduan",
+            "Tambahkan bukti pada pengaduan yang masih dapat diperbarui."
+        );
+
+        Label loading = new Label("Memuat daftar pengaduan...");
+        content.getChildren().add(loading);
+
+        Task<List<JsonObject>> task = new Task<>() {
+            @Override
+            protected List<JsonObject> call() throws Exception {
+                return fetchAllComplaints();
+            }
+        };
+
+        task.setOnSucceeded(event -> {
+            content.getChildren().remove(loading);
+            List<JsonObject> complaints = task.getValue();
+            if (complaints.isEmpty()) {
+                content.getChildren().add(
+                    new Label("Buat pengaduan sebelum mengunggah bukti.")
+                );
+                return;
+            }
+
+            ComboBox<JsonObject> complaintBox = new ComboBox<>();
+            complaintBox.getItems().addAll(complaints);
+            complaintBox.setMaxWidth(650);
+            complaintBox.setPromptText("Pilih pengaduan");
+            complaintBox.setConverter(new StringConverter<>() {
+                @Override
+                public String toString(JsonObject complaint) {
+                    return complaint == null ? ""
+                        : "#" + getJsonValue(complaint, "id") + " - "
+                            + getJsonValue(complaint, "title");
+                }
+
+                @Override
+                public JsonObject fromString(String value) {
+                    return null;
+                }
+            });
+
+            List<Path> evidence = new ArrayList<>();
+            Label evidenceLabel = new Label("Belum ada bukti dipilih.");
+            evidenceLabel.setWrapText(true);
+            Button chooseButton = new Button("Pilih Bukti (maks. 5 file)");
+            chooseButton.setOnAction(
+                e -> chooseEvidenceFiles(evidence, evidenceLabel)
+            );
+
+            Button uploadButton = actionButton("Unggah Bukti", TEAL);
+            uploadButton.setOnAction(e -> {
+                if (complaintBox.getValue() == null) {
+                    showAlert("Peringatan", "Pilih pengaduan terlebih dahulu.");
+                    return;
+                }
+                if (evidence.isEmpty()) {
+                    showAlert("Peringatan", "Pilih setidaknya satu file bukti.");
+                    return;
+                }
+
+                uploadButton.setDisable(true);
+                uploadButton.setText("Mengunggah...");
+                int complaintId = complaintBox.getValue()
+                    .get("id").getAsInt();
+
+                Task<String> uploadTask = new Task<>() {
+                    @Override
+                    protected String call() throws Exception {
+                        Map<String, String> fields = new HashMap<>();
+                        fields.put("complaint_id", String.valueOf(complaintId));
+                        HttpResponse<String> response = ApiClient.postMultipart(
+                            "complaints/upload_evidence.php", fields, evidence
+                        );
+                        JsonObject result = JsonParser.parseString(
+                            response.body()
+                        ).getAsJsonObject();
+                        if (response.statusCode() < 200
+                                || response.statusCode() >= 300
+                                || !result.has("success")
+                                || !result.get("success").getAsBoolean()) {
+                            throw new Exception(result.has("message")
+                                ? result.get("message").getAsString()
+                                : "Upload bukti gagal.");
+                        }
+                        return result.get("message").getAsString();
+                    }
+                };
+
+                uploadTask.setOnSucceeded(done -> {
+                    showAlert("Upload Berhasil", uploadTask.getValue());
+                    showEvidenceUpload();
+                });
+                uploadTask.setOnFailed(failed -> {
+                    uploadButton.setDisable(false);
+                    uploadButton.setText("Unggah Bukti");
+                    Throwable error = uploadTask.getException();
+                    showAlert(
+                        "Upload Gagal",
+                        error == null ? "Tidak dapat mengunggah bukti."
+                            : error.getMessage()
+                    );
+                });
+
+                Thread uploadThread = new Thread(uploadTask);
+                uploadThread.setDaemon(true);
+                uploadThread.start();
+            });
+
+            VBox form = createFormContainer();
+            form.getChildren().addAll(
+                formLabel("Pengaduan"),
+                complaintBox,
+                formLabel("Bukti Pendukung"),
+                chooseButton,
+                evidenceLabel,
+                uploadButton
+            );
+            content.getChildren().add(form);
+        });
+
+        task.setOnFailed(event ->
+            loading.setText(
+                "Gagal memuat pengaduan: "
+                + task.getException().getMessage()
+            )
+        );
+
+        Thread thread = new Thread(task);
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private void chooseEvidenceFiles(
+        List<Path> selectedEvidence,
+        Label evidenceLabel
+    ) {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Pilih Bukti Pengaduan");
+        chooser.getExtensionFilters().add(
+            new FileChooser.ExtensionFilter(
+                "Bukti (JPG, PNG, PDF)",
+                "*.jpg", "*.jpeg", "*.png", "*.pdf"
+            )
+        );
+        List<File> files = chooser.showOpenMultipleDialog(stage);
+        if (files == null || files.isEmpty()) {
+            return;
+        }
+
+        List<Path> combined = new ArrayList<>(selectedEvidence);
+        try {
+            for (File file : files) {
+                Path path = file.toPath();
+                if (combined.contains(path)) {
+                    continue;
+                }
+                String filename = file.getName().toLowerCase();
+                if (!(filename.endsWith(".jpg")
+                        || filename.endsWith(".jpeg")
+                        || filename.endsWith(".png")
+                        || filename.endsWith(".pdf"))) {
+                    showAlert(
+                        "Format Tidak Didukung",
+                        "File bukti harus JPG, PNG, atau PDF."
+                    );
+                    return;
+                }
+                if (Files.size(path) > 5L * 1024 * 1024) {
+                    showAlert(
+                        "Ukuran File Terlalu Besar",
+                        "Setiap file bukti maksimal 5 MB."
+                    );
+                    return;
+                }
+                combined.add(path);
+            }
+        } catch (Exception ex) {
+            showAlert(
+                "Gagal Membaca File",
+                ex.getMessage() == null
+                    ? "File bukti tidak dapat dibaca."
+                    : ex.getMessage()
+            );
+            return;
+        }
+
+        if (combined.size() > 5) {
+            showAlert("Peringatan", "Maksimal 5 file bukti.");
+            return;
+        }
+
+        selectedEvidence.clear();
+        selectedEvidence.addAll(combined);
+        evidenceLabel.setText(
+            selectedEvidence.size() + " file: "
+                + selectedEvidence.stream()
+                    .map(path -> path.getFileName().toString())
+                    .reduce((first, next) -> first + ", " + next)
+                    .orElse("")
+        );
     }
 
     // ================= TRACKING STATUS =================

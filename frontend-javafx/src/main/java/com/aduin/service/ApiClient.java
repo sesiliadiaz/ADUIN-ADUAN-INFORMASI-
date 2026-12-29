@@ -2,13 +2,17 @@
 package com.aduin.service;
 
 import java.io.IOException;
+import java.io.ByteArrayOutputStream;
 import java.net.CookieManager;
 import java.net.CookiePolicy;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
@@ -72,28 +76,59 @@ public class ApiClient {
             String endpoint,
             Map<String, String> fields
     ) throws IOException, InterruptedException {
+        return postMultipart(endpoint, fields, List.of());
+    }
+
+    // POST MULTIPART FORM DATA WITH FILES
+    public static HttpResponse<String> postMultipart(
+            String endpoint,
+            Map<String, String> fields,
+            List<Path> files
+    ) throws IOException, InterruptedException {
 
         String boundary = "----ADUINBoundary"
                 + UUID.randomUUID().toString().replace("-", "");
 
-        StringBuilder body = new StringBuilder();
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
 
         for (Map.Entry<String, String> field : fields.entrySet()) {
 
-            body.append("--").append(boundary).append("\r\n");
-
-            body.append("Content-Disposition: form-data; name=\"")
-                .append(field.getKey())
-                .append("\"\r\n");
-
-            body.append("Content-Type: text/plain; charset=UTF-8\r\n");
-            body.append("\r\n");
-
-            body.append(field.getValue());
-            body.append("\r\n");
+            write(body, "--" + boundary + "\r\n");
+            write(body, "Content-Disposition: form-data; name=\""
+                    + field.getKey() + "\"\r\n");
+            write(body, "Content-Type: text/plain; charset=UTF-8\r\n\r\n");
+            write(body, field.getValue());
+            write(body, "\r\n");
         }
 
-        body.append("--").append(boundary).append("--\r\n");
+        if (files.size() > 5) {
+            throw new IllegalArgumentException("Maksimal 5 file per unggahan");
+        }
+
+        for (Path file : files) {
+            if (!Files.isRegularFile(file)) {
+                throw new IOException("File tidak ditemukan: " + file);
+            }
+            if (Files.size(file) > 5L * 1024 * 1024) {
+                throw new IOException("Ukuran file maksimal 5 MB: " + file.getFileName());
+            }
+
+            String filename = file.getFileName().toString()
+                    .replaceAll("[^A-Za-z0-9._-]", "_");
+            String contentType = Files.probeContentType(file);
+            if (contentType == null) {
+                contentType = "application/octet-stream";
+            }
+
+            write(body, "--" + boundary + "\r\n");
+            write(body, "Content-Disposition: form-data; name=\"evidence[]\"; filename=\""
+                    + filename + "\"\r\n");
+            write(body, "Content-Type: " + contentType + "\r\n\r\n");
+            body.write(Files.readAllBytes(file));
+            write(body, "\r\n");
+        }
+
+        write(body, "--" + boundary + "--\r\n");
 
         HttpRequest request = HttpRequest.newBuilder()
             .uri(URI.create(BASE_URL + endpoint))
@@ -103,18 +138,18 @@ public class ApiClient {
                 "Content-Type",
                 "multipart/form-data; boundary=" + boundary
             )
-            .POST(
-                HttpRequest.BodyPublishers.ofString(
-                    body.toString(),
-                    StandardCharsets.UTF_8
-                )
-            )
+            .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
             .build();
 
         return CLIENT.send(
             request,
             HttpResponse.BodyHandlers.ofString()
         );
+    }
+
+    private static void write(ByteArrayOutputStream output, String value)
+            throws IOException {
+        output.write(value.getBytes(StandardCharsets.UTF_8));
     }
 
     // CLEAR PHP SESSION COOKIE

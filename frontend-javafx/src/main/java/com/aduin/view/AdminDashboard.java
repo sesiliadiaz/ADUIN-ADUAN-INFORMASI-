@@ -7,13 +7,16 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import java.net.URLEncoder;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -36,11 +39,8 @@ public class AdminDashboard {
     private final ObservableList<JsonObject> complaints =
             FXCollections.observableArrayList();
 
-    private final ObservableList<JsonObject> officers =
+    private final ObservableList<JsonObject> users =
             FXCollections.observableArrayList();
-
-    private final Map<String, String> institutionNames =
-            new HashMap<>();
 
     private Stage stage;
     private BorderPane root;
@@ -52,7 +52,16 @@ public class AdminDashboard {
     private Label completedValue;
 
     private TableView<JsonObject> complaintTable;
-    private TableView<JsonObject> officerTable;
+    private TableView<JsonObject> userTable;
+    private ListView<String> activityList;
+    private TextField userSearchField;
+    private ComboBox<String> userRoleFilter;
+    private Label userStatusLabel;
+    private Label userPageLabel;
+    private Button previousUsersButton;
+    private Button nextUsersButton;
+    private int userPage = 1;
+    private int userTotalPages = 1;
 
     public AdminDashboard(Runnable onLogout) {
         this.onLogout = onLogout;
@@ -109,7 +118,7 @@ public class AdminDashboard {
         Button usersButton = menuButton("Manajemen Pengguna");
         usersButton.setOnAction(e -> {
             showUsersPage();
-            loadOfficers();
+            loadUsers(1);
         });
 
         Region spacer = new Region();
@@ -151,6 +160,18 @@ public class AdminDashboard {
         );
 
         return button;
+    }
+
+    private void setScrollableContent(VBox content) {
+        ScrollPane scroll = new ScrollPane(content);
+        scroll.setFitToWidth(true);
+        scroll.setFitToHeight(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setStyle(
+                "-fx-background: " + BACKGROUND + ";"
+                + "-fx-background-color: " + BACKGROUND + ";"
+        );
+        root.setCenter(scroll);
     }
 
     // ================= DASHBOARD PAGE =================
@@ -201,6 +222,15 @@ public class AdminDashboard {
 
         infoLabel = new Label("Memuat data pengaduan...");
         infoLabel.setTextFill(Color.web(TEXT));
+
+        Label activityHeading = new Label("Riwayat Aktivitas Terbaru");
+        activityHeading.setFont(Font.font("Arial", FontWeight.BOLD, 16));
+        activityHeading.setTextFill(Color.web(NAVY));
+
+        activityList = new ListView<>();
+        activityList.setPlaceholder(new Label("Belum ada aktivitas."));
+        activityList.setPrefHeight(130);
+        activityList.setMaxHeight(160);
 
         complaintTable = new TableView<>();
         complaintTable.setItems(complaints);
@@ -290,12 +320,14 @@ public class AdminDashboard {
                 cards,
                 infoLabel,
                 complaintTable,
+                activityHeading,
+                activityList,
                 refreshButton
         );
 
         VBox.setVgrow(complaintTable, Priority.ALWAYS);
 
-        root.setCenter(content);
+        setScrollableContent(content);
     }
 
     // ================= USER MANAGEMENT PAGE =================
@@ -316,15 +348,33 @@ public class AdminDashboard {
         subtitle.setTextFill(Color.web(TEXT));
 
         Label description = new Label(
-                "Daftar berikut menampilkan akun petugas (Officer)."
+                "Cari, filter, dan kelola akun masyarakat, petugas, serta administrator."
         );
 
         description.setTextFill(Color.web(TEXT));
 
-        officerTable = new TableView<>();
-        officerTable.setItems(officers);
+        userSearchField = new TextField();
+        userSearchField.setPromptText("Cari nama atau email");
+        userSearchField.setMaxWidth(Double.MAX_VALUE);
 
-        officerTable.setColumnResizePolicy(
+        userRoleFilter = new ComboBox<>();
+        userRoleFilter.getItems().addAll(
+                "Semua role", "Citizen", "Officer", "Admin"
+        );
+        userRoleFilter.setValue("Semua role");
+
+        Button searchButton = new Button("Cari");
+        Button refreshButton = new Button("Muat Ulang");
+        HBox filters = new HBox(
+                10, userSearchField, userRoleFilter, searchButton, refreshButton
+        );
+        filters.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(userSearchField, Priority.ALWAYS);
+
+        userTable = new TableView<>();
+        userTable.setItems(users);
+
+        userTable.setColumnResizePolicy(
                 TableView.CONSTRAINED_RESIZE_POLICY
         );
 
@@ -355,34 +405,45 @@ public class AdminDashboard {
                 )
         );
 
+        TableColumn<JsonObject, String> roleColumn =
+                new TableColumn<>("Role");
+
+        roleColumn.setCellValueFactory(data ->
+                new SimpleStringProperty(
+                        getValue(data.getValue(), "role")
+                )
+        );
+
         TableColumn<JsonObject, String> institutionColumn =
                 new TableColumn<>("Instansi");
 
-        institutionColumn.setCellValueFactory(data -> {
+        institutionColumn.setCellValueFactory(data ->
+                new SimpleStringProperty(
+                        getValue(data.getValue(), "institution_name")
+                )
+        );
 
-            String institutionId = getValue(
-                    data.getValue(),
-                    "institution_id"
-            );
+        TableColumn<JsonObject, String> createdColumn =
+                new TableColumn<>("Dibuat");
 
-            String institutionName =
-                    institutionNames.getOrDefault(
-                            institutionId,
-                            "Instansi ID " + institutionId
-                    );
+        createdColumn.setCellValueFactory(data ->
+                new SimpleStringProperty(
+                        getValue(data.getValue(), "created_at")
+                )
+        );
 
-            return new SimpleStringProperty(institutionName);
-        });
-
-        officerTable.getColumns().addAll(
+        userTable.getColumns().addAll(
                 idColumn,
                 nameColumn,
                 emailColumn,
-                institutionColumn
+                roleColumn,
+                institutionColumn,
+                createdColumn
         );
 
         Button addButton = new Button("Tambah Pengguna");
-        Button refreshButton = new Button("Muat Ulang");
+        Button editButton = new Button("Edit Pengguna");
+        Button deleteButton = new Button("Hapus Pengguna");
 
         addButton.setStyle(
                 "-fx-background-color: " + TEAL + ";"
@@ -391,130 +452,325 @@ public class AdminDashboard {
                 + "-fx-padding: 10 18;"
         );
 
-        refreshButton.setStyle(
+        editButton.setStyle(
                 "-fx-background-color: " + NAVY + ";"
                 + "-fx-text-fill: white;"
                 + "-fx-font-weight: bold;"
                 + "-fx-padding: 10 18;"
         );
 
-        addButton.setOnAction(e -> showAddUserDialog());
-
-        refreshButton.setOnAction(e -> loadOfficers());
-
-        HBox buttons = new HBox(10);
-        buttons.getChildren().addAll(addButton, refreshButton);
-
-        Label statusLabel = new Label(
-                "Data petugas akan ditampilkan di tabel."
+        deleteButton.setStyle(
+                "-fx-background-color: #B23B3B;"
+                + "-fx-text-fill: white;"
+                + "-fx-font-weight: bold;"
+                + "-fx-padding: 10 18;"
         );
 
-        statusLabel.setTextFill(Color.web(TEXT));
+        addButton.setOnAction(e -> showAddUserDialog());
+        editButton.setOnAction(e -> showEditUserDialog());
+        deleteButton.setOnAction(e -> confirmDeleteUser());
+        editButton.setDisable(true);
+        deleteButton.setDisable(true);
+        userTable.getSelectionModel().selectedItemProperty().addListener(
+                (observable, previous, selected) -> {
+                    editButton.setDisable(selected == null);
+                    deleteButton.setDisable(selected == null);
+                }
+        );
+
+        ButtonBar actions = new ButtonBar();
+        actions.getButtons().addAll(addButton, editButton, deleteButton);
+
+        userStatusLabel = new Label("Memuat pengguna...");
+        userStatusLabel.setTextFill(Color.web(TEXT));
+
+        previousUsersButton = new Button("Sebelumnya");
+        nextUsersButton = new Button("Berikutnya");
+        userPageLabel = new Label("Halaman 1 dari 1");
+        HBox pagination = new HBox(
+                10, previousUsersButton, userPageLabel, nextUsersButton
+        );
+        pagination.setAlignment(Pos.CENTER_RIGHT);
+        previousUsersButton.setDisable(true);
+        nextUsersButton.setDisable(true);
+        previousUsersButton.setOnAction(e -> loadUsers(userPage - 1));
+        nextUsersButton.setOnAction(e -> loadUsers(userPage + 1));
+
+        searchButton.setOnAction(e -> loadUsers(1));
+        refreshButton.setOnAction(e -> loadUsers(userPage));
+        userSearchField.setOnAction(e -> loadUsers(1));
+        userRoleFilter.setOnAction(e -> loadUsers(1));
 
         content.getChildren().addAll(
                 title,
                 subtitle,
-                buttons,
                 description,
-                statusLabel,
-                officerTable
+                filters,
+                actions,
+                userStatusLabel,
+                userTable,
+                pagination
         );
 
-        VBox.setVgrow(officerTable, Priority.ALWAYS);
+        VBox.setVgrow(userTable, Priority.ALWAYS);
 
-        root.setCenter(content);
+        setScrollableContent(content);
     }
 
-    // ================= LOAD OFFICERS =================
+    // ================= LOAD USERS =================
 
-    private void loadOfficers() {
+    private void loadUsers(int page) {
 
-        if (officerTable == null) {
+        if (userTable == null) {
             return;
         }
 
-        officers.clear();
-        institutionNames.clear();
+        userPage = Math.max(1, page);
+        users.clear();
+        userStatusLabel.setText("Memuat pengguna...");
+        String search = URLEncoder.encode(
+                userSearchField.getText().trim(),
+                StandardCharsets.UTF_8
+        );
+        String selectedRole = userRoleFilter.getValue();
+        String role = "Semua role".equals(selectedRole) ? "" : selectedRole;
+        String encodedRole = URLEncoder.encode(role, StandardCharsets.UTF_8);
+        String endpoint = "users/list.php?q=" + search
+                + "&role=" + encodedRole
+                + "&page=" + userPage
+                + "&per_page=50";
 
-        try {
+        Task<JsonObject> task = new Task<>() {
+            @Override
+            protected JsonObject call() throws Exception {
+                HttpResponse<String> response = ApiClient.get(endpoint);
+                JsonObject result = JsonParser.parseString(
+                        response.body()
+                ).getAsJsonObject();
+                if (response.statusCode() < 200
+                        || response.statusCode() >= 300
+                        || !result.has("success")
+                        || !result.get("success").getAsBoolean()) {
+                    throw new Exception(result.has("message")
+                            ? result.get("message").getAsString()
+                            : "Gagal memuat daftar pengguna.");
+                }
+                return result.getAsJsonObject("data");
+            }
+        };
 
-            // Ambil daftar instansi dari options.php
-            HttpResponse<String> optionsResponse =
-                    ApiClient.get("complaints/options.php");
-
-            JsonObject optionsResult =
-                    JsonParser.parseString(
-                            optionsResponse.body()
-                    ).getAsJsonObject();
-
-            if (optionsResult.has("success")
-                    && optionsResult.get("success").getAsBoolean()) {
-
-                JsonObject data =
-                        optionsResult.getAsJsonObject("data");
-
-                JsonArray institutions =
-                        data.getAsJsonArray("institutions");
-
-                for (JsonElement element : institutions) {
-
-                    JsonObject institution =
-                            element.getAsJsonObject();
-
-                    String id = getValue(institution, "id");
-
-                    String name = getValue(
-                            institution,
-                            "institution_name"
-                    );
-
-                    institutionNames.put(id, name);
+        task.setOnSucceeded(event -> {
+            JsonObject data = task.getValue();
+            JsonArray items = data.getAsJsonArray("items");
+            for (JsonElement item : items) {
+                if (item.isJsonObject()) {
+                    users.add(item.getAsJsonObject());
                 }
             }
 
-            // Ambil daftar petugas
-            HttpResponse<String> response =
-                    ApiClient.get("users/officers.php");
+            JsonObject pagination = data.getAsJsonObject("pagination");
+            userPage = getIntValue(pagination, "page", 1);
+            userTotalPages = getIntValue(pagination, "total_pages", 1);
+            int total = getIntValue(pagination, "total", users.size());
+            userStatusLabel.setText("Jumlah pengguna ditemukan: " + total);
+            userPageLabel.setText(
+                    "Halaman " + userPage + " dari " + userTotalPages
+            );
+            previousUsersButton.setDisable(userPage <= 1);
+            nextUsersButton.setDisable(userPage >= userTotalPages);
+        });
 
-            JsonObject result =
-                    JsonParser.parseString(
-                            response.body()
-                    ).getAsJsonObject();
+        task.setOnFailed(event ->
+                userStatusLabel.setText(
+                        "Gagal memuat pengguna: "
+                        + task.getException().getMessage()
+                )
+        );
 
-            boolean success = result.has("success")
-                    && result.get("success").getAsBoolean();
+        Thread thread = new Thread(task);
+        thread.setDaemon(true);
+        thread.start();
+    }
 
-            if (!success) {
+    private void showEditUserDialog() {
+        JsonObject selected = userTable.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            return;
+        }
 
-                showAlert(
-                        Alert.AlertType.ERROR,
-                        "Gagal",
-                        result.has("message")
-                        ? result.get("message").getAsString()
-                        : "Gagal mengambil daftar petugas."
-                );
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Edit Pengguna");
+        dialog.setHeaderText("Perbarui data akun");
 
+        ButtonType saveButton = new ButtonType(
+                "Simpan", ButtonBar.ButtonData.OK_DONE
+        );
+        dialog.getDialogPane().getButtonTypes().addAll(
+                saveButton, ButtonType.CANCEL
+        );
+
+        TextField nameField = new TextField(getValue(selected, "name"));
+        TextField emailField = new TextField(getValue(selected, "email"));
+        ComboBox<String> roleCombo = new ComboBox<>();
+        roleCombo.getItems().addAll("Citizen", "Officer", "Admin");
+        roleCombo.setValue(getValue(selected, "role"));
+
+        ComboBox<String> institutionCombo = new ComboBox<>();
+        institutionCombo.setPromptText("Pilih instansi");
+        institutionCombo.setMaxWidth(Double.MAX_VALUE);
+        Map<String, String> institutionIds = new HashMap<>();
+        loadInstitutionChoices(institutionCombo, institutionIds);
+
+        String currentInstitutionId = getValue(selected, "institution_id");
+        for (Map.Entry<String, String> entry : institutionIds.entrySet()) {
+            if (entry.getValue().equals(currentInstitutionId)) {
+                institutionCombo.setValue(entry.getKey());
+                break;
+            }
+        }
+
+        institutionCombo.setDisable(!"Officer".equals(roleCombo.getValue()));
+        roleCombo.setOnAction(event -> {
+            boolean officer = "Officer".equals(roleCombo.getValue());
+            institutionCombo.setDisable(!officer);
+            if (!officer) {
+                institutionCombo.setValue(null);
+            }
+        });
+
+        GridPane grid = new GridPane();
+        grid.setHgap(12);
+        grid.setVgap(12);
+        grid.setPadding(new Insets(15));
+        grid.add(new Label("Nama"), 0, 0);
+        grid.add(nameField, 1, 0);
+        grid.add(new Label("Email"), 0, 1);
+        grid.add(emailField, 1, 1);
+        grid.add(new Label("Role"), 0, 2);
+        grid.add(roleCombo, 1, 2);
+        grid.add(new Label("Instansi"), 0, 3);
+        grid.add(institutionCombo, 1, 3);
+        dialog.getDialogPane().setContent(grid);
+        dialog.getDialogPane().setMinWidth(440);
+
+        dialog.showAndWait().ifPresent(button -> {
+            if (button != saveButton) {
                 return;
             }
 
-            JsonArray data = result.getAsJsonArray("data");
-
-            for (JsonElement element : data) {
-
-                if (element.isJsonObject()) {
-                    officers.add(element.getAsJsonObject());
-                }
+            String name = nameField.getText().trim();
+            String email = emailField.getText().trim();
+            String role = roleCombo.getValue();
+            if (name.length() < 3 || name.length() > 100 || email.isEmpty()) {
+                showAlert(
+                        Alert.AlertType.WARNING,
+                        "Validasi",
+                        "Nama harus 3-100 karakter dan email wajib diisi."
+                );
+                return;
+            }
+            if ("Officer".equals(role) && institutionCombo.getValue() == null) {
+                showAlert(
+                        Alert.AlertType.WARNING,
+                        "Validasi",
+                        "Pilih instansi untuk petugas."
+                );
+                return;
             }
 
-        } catch (Exception ex) {
+            JsonObject fields = new JsonObject();
+            fields.addProperty("id", getValue(selected, "id"));
+            fields.addProperty("name", name);
+            fields.addProperty("email", email);
+            fields.addProperty("role", role);
+            if ("Officer".equals(role)) {
+                fields.addProperty(
+                        "institution_id",
+                        institutionIds.get(institutionCombo.getValue())
+                );
+            }
+            updateUser(fields);
+        });
+    }
 
-            showAlert(
-                    Alert.AlertType.ERROR,
-                    "Koneksi Gagal",
-                    "Tidak dapat mengambil daftar petugas.\n"
-                    + ex.getMessage()
-            );
+    private void confirmDeleteUser() {
+        JsonObject selected = userTable.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            return;
         }
+
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmation.setTitle("Hapus Pengguna");
+        confirmation.setHeaderText("Hapus akun ini?");
+        confirmation.setContentText(
+                getValue(selected, "name") + " (" + getValue(selected, "email") + ")"
+        );
+        confirmation.getButtonTypes().setAll(
+                ButtonType.YES, ButtonType.NO
+        );
+        confirmation.showAndWait().ifPresent(button -> {
+            if (button == ButtonType.YES) {
+                JsonObject fields = new JsonObject();
+                fields.addProperty("id", getValue(selected, "id"));
+                deleteUser(fields);
+            }
+        });
+    }
+
+    private void updateUser(JsonObject fields) {
+        sendUserMutation("users/update.php", fields, "Pengguna berhasil diperbarui");
+    }
+
+    private void deleteUser(JsonObject fields) {
+        sendUserMutation("users/delete.php", fields, "Pengguna berhasil dihapus");
+    }
+
+    private void sendUserMutation(
+            String endpoint,
+            JsonObject fields,
+            String successTitle
+    ) {
+        Task<JsonObject> task = new Task<>() {
+            @Override
+            protected JsonObject call() throws Exception {
+                HttpResponse<String> response =
+                        ApiClient.post(endpoint, fields.toString());
+                JsonObject result = JsonParser.parseString(
+                        response.body()
+                ).getAsJsonObject();
+                if (response.statusCode() < 200
+                        || response.statusCode() >= 300
+                        || !result.has("success")
+                        || !result.get("success").getAsBoolean()) {
+                    throw new Exception(result.has("message")
+                            ? result.get("message").getAsString()
+                            : "Permintaan gagal.");
+                }
+                return result;
+            }
+        };
+
+        task.setOnSucceeded(event -> {
+            showAlert(
+                    Alert.AlertType.INFORMATION,
+                    successTitle,
+                    getValue(task.getValue(), "message")
+            );
+            loadUsers(1);
+        });
+        task.setOnFailed(event ->
+                showAlert(
+                        Alert.AlertType.ERROR,
+                        "Gagal",
+                        task.getException() == null
+                                ? "Permintaan gagal."
+                                : task.getException().getMessage()
+                )
+        );
+
+        Thread thread = new Thread(task);
+        thread.setDaemon(true);
+        thread.start();
     }
 
     // ================= ADD USER FORM =================
@@ -729,8 +985,9 @@ public class AdminDashboard {
                         "institution_name"
                 );
 
-                combo.getItems().add(name);
-                institutionIds.put(name, id);
+                String label = name + " (#" + id + ")";
+                combo.getItems().add(label);
+                institutionIds.put(label, id);
             }
 
         } catch (Exception ex) {
@@ -775,7 +1032,7 @@ public class AdminDashboard {
                         message
                 );
 
-                loadOfficers();
+                loadUsers(1);
 
             } else {
 
@@ -806,7 +1063,7 @@ public class AdminDashboard {
         VBox card = new VBox(8);
 
         card.setPadding(new Insets(16));
-        card.setMinWidth(150);
+        card.setMinWidth(0);
         card.setMaxWidth(Double.MAX_VALUE);
 
         card.setStyle(
@@ -820,6 +1077,7 @@ public class AdminDashboard {
 
         heading.setFont(Font.font("Arial", 12));
         heading.setTextFill(Color.web(TEXT));
+        heading.setWrapText(true);
 
         value.setFont(
                 Font.font("Arial", FontWeight.BOLD, 25)
@@ -844,6 +1102,7 @@ public class AdminDashboard {
 
         infoLabel.setText("Memuat data pengaduan...");
         complaints.clear();
+        loadDashboardStats();
 
         try {
 
@@ -880,10 +1139,6 @@ public class AdminDashboard {
                 return;
             }
 
-            int pending = 0;
-            int processing = 0;
-            int completed = 0;
-
             for (JsonElement element : items) {
 
                 if (!element.isJsonObject()) {
@@ -893,45 +1148,10 @@ public class AdminDashboard {
                 JsonObject complaint = element.getAsJsonObject();
 
                 complaints.add(complaint);
-
-                String status = getValue(
-                        complaint,
-                        "status"
-                );
-
-                if ("MENUNGGU_VERIFIKASI".equals(status)) {
-                    pending++;
-                }
-
-                if ("SEDANG_DIPROSES".equals(status)
-                        || "MENUNGGU_TINDAK_LANJUT".equals(status)
-                        || "MENUNGGU_KONFIRMASI".equals(status)) {
-                    processing++;
-                }
-
-                if ("SELESAI".equals(status)) {
-                    completed++;
-                }
             }
 
-            totalValue.setText(
-                    String.valueOf(complaints.size())
-            );
-
-            pendingValue.setText(
-                    String.valueOf(pending)
-            );
-
-            processValue.setText(
-                    String.valueOf(processing)
-            );
-
-            completedValue.setText(
-                    String.valueOf(completed)
-            );
-
             infoLabel.setText(
-                    "Total pengaduan yang ditampilkan: "
+                    "Pengaduan pada halaman ini: "
                     + complaints.size()
             );
 
@@ -941,6 +1161,81 @@ public class AdminDashboard {
                     "Koneksi gagal: " + ex.getMessage()
             );
         }
+    }
+
+    private void loadDashboardStats() {
+        Task<JsonObject> task = new Task<>() {
+            @Override
+            protected JsonObject call() throws Exception {
+                HttpResponse<String> response =
+                        ApiClient.get("dashboard/stats.php");
+                JsonObject result = JsonParser.parseString(
+                        response.body()
+                ).getAsJsonObject();
+                if (response.statusCode() < 200
+                        || response.statusCode() >= 300
+                        || !result.has("success")
+                        || !result.get("success").getAsBoolean()) {
+                    throw new Exception(result.has("message")
+                            ? result.get("message").getAsString()
+                            : "Gagal memuat statistik admin.");
+                }
+                return result.getAsJsonObject("data");
+            }
+        };
+
+        task.setOnSucceeded(event -> {
+            JsonObject data = task.getValue();
+            JsonObject byStatus = data.getAsJsonObject("by_status");
+            totalValue.setText(getValue(data, "total_complaints"));
+            pendingValue.setText(statusCount(byStatus, "MENUNGGU_VERIFIKASI"));
+            processValue.setText(String.valueOf(
+                    statusCountNumber(byStatus, "MENUNGGU_TINDAK_LANJUT")
+                    + statusCountNumber(byStatus, "SEDANG_DIPROSES")
+                    + statusCountNumber(byStatus, "MENUNGGU_KONFIRMASI")
+            ));
+            completedValue.setText(statusCount(byStatus, "SELESAI"));
+
+            activityList.getItems().clear();
+            JsonArray activities = data.getAsJsonArray("recent_activity");
+            for (JsonElement element : activities) {
+                if (!element.isJsonObject()) {
+                    continue;
+                }
+                JsonObject activity = element.getAsJsonObject();
+                activityList.getItems().add(
+                        "#" + getValue(activity, "complaint_id") + " "
+                        + getValue(activity, "title") + " | "
+                        + getValue(activity, "previous_status") + " -> "
+                        + getValue(activity, "new_status") + " | "
+                        + getValue(activity, "changed_by_name") + " | "
+                        + getValue(activity, "changed_at")
+                );
+            }
+        });
+
+        task.setOnFailed(event -> {
+            activityList.getItems().setAll(
+                    "Gagal memuat statistik dan aktivitas: "
+                    + task.getException().getMessage()
+            );
+        });
+
+        Thread thread = new Thread(task);
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private int statusCountNumber(JsonObject statuses, String status) {
+        if (statuses == null || !statuses.has(status)
+                || statuses.get(status).isJsonNull()) {
+            return 0;
+        }
+        return statuses.get(status).getAsInt();
+    }
+
+    private String statusCount(JsonObject statuses, String status) {
+        return String.valueOf(statusCountNumber(statuses, status));
     }
 
     private JsonArray extractComplaintArray(JsonObject data) {
@@ -984,6 +1279,14 @@ public class AdminDashboard {
 
         } catch (Exception ex) {
             return "-";
+        }
+    }
+
+    private int getIntValue(JsonObject object, String key, int fallback) {
+        try {
+            return object.get(key).getAsInt();
+        } catch (Exception ex) {
+            return fallback;
         }
     }
 

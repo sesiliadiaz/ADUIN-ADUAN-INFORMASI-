@@ -317,9 +317,6 @@ public class ADUIN extends Application {
                 "Sudah memiliki akun? Masuk di sini"
         );
 
-        // Registrasi masih menggunakan validasi lokal.
-        // Integrasi register.php dilakukan pada tahap berikutnya.
-
         registerButton.setOnAction(event -> {
 
             String name = nameField.getText().trim();
@@ -327,13 +324,14 @@ public class ADUIN extends Application {
             String password = passwordField.getText();
             String confirm = confirmField.getText();
 
-            if (name.isEmpty() || email.isEmpty()
+            if (name.length() < 3 || name.length() > 100
+                    || email.isEmpty()
                     || password.isEmpty() || confirm.isEmpty()) {
 
                 showAlert(
                         Alert.AlertType.WARNING,
                         "Peringatan",
-                        "Semua kolom harus diisi."
+                        "Nama harus 3-100 karakter dan semua kolom wajib diisi."
                 );
 
             } else if (!email.contains("@")
@@ -363,13 +361,67 @@ public class ADUIN extends Application {
 
             } else {
 
-                showAlert(
-                        Alert.AlertType.INFORMATION,
-                        "Validasi Berhasil",
-                        "Validasi formulir berhasil.\n"
-                        + "Penyimpanan akun akan dihubungkan "
-                        + "dengan backend PHP."
-                );
+                registerButton.setDisable(true);
+                registerButton.setText("MEMPROSES...");
+
+                Task<JsonObject> registerTask = new Task<>() {
+
+                    @Override
+                    protected JsonObject call() throws Exception {
+                        JsonObject requestBody = new JsonObject();
+                        requestBody.addProperty("name", name);
+                        requestBody.addProperty("email", email);
+                        requestBody.addProperty("password", password);
+                        requestBody.addProperty(
+                                "password_confirmation", confirm
+                        );
+
+                        HttpResponse<String> response = ApiClient.post(
+                                "auth/register.php",
+                                requestBody.toString()
+                        );
+                        JsonObject result = JsonParser.parseString(
+                                response.body()
+                        ).getAsJsonObject();
+
+                        if (response.statusCode() < 200
+                                || response.statusCode() >= 300
+                                || !result.has("success")
+                                || !result.get("success").getAsBoolean()) {
+                            throw new Exception(result.has("message")
+                                    ? result.get("message").getAsString()
+                                    : "Registrasi gagal.");
+                        }
+                        return result;
+                    }
+                };
+
+                registerTask.setOnSucceeded(done -> {
+                    registerButton.setDisable(false);
+                    registerButton.setText("DAFTAR SEKARANG");
+                    showAlert(
+                            Alert.AlertType.INFORMATION,
+                            "Registrasi Berhasil",
+                            registerTask.getValue().get("message").getAsString()
+                    );
+                    showLoginPage();
+                });
+
+                registerTask.setOnFailed(failed -> {
+                    registerButton.setDisable(false);
+                    registerButton.setText("DAFTAR SEKARANG");
+                    Throwable error = registerTask.getException();
+                    showAlert(
+                            Alert.AlertType.ERROR,
+                            "Registrasi Gagal",
+                            error == null ? "Tidak dapat menghubungi backend."
+                                    : error.getMessage()
+                    );
+                });
+
+                Thread thread = new Thread(registerTask);
+                thread.setDaemon(true);
+                thread.start();
             }
         });
 
