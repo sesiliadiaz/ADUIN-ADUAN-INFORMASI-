@@ -2,6 +2,7 @@
 package com.aduin.view;
 
 import com.aduin.service.ApiClient;
+import com.aduin.service.DashboardService;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -42,6 +43,9 @@ public class AdminDashboard {
     private final ObservableList<JsonObject> users =
             FXCollections.observableArrayList();
 
+    private final ObservableList<JsonObject> masterItems =
+            FXCollections.observableArrayList();
+
     private Stage stage;
     private BorderPane root;
 
@@ -53,6 +57,7 @@ public class AdminDashboard {
 
     private TableView<JsonObject> complaintTable;
     private TableView<JsonObject> userTable;
+    private TableView<JsonObject> masterTable;
     private ListView<String> activityList;
     private TextField userSearchField;
     private ComboBox<String> userRoleFilter;
@@ -62,6 +67,14 @@ public class AdminDashboard {
     private Button nextUsersButton;
     private int userPage = 1;
     private int userTotalPages = 1;
+    private ComboBox<String> masterEntityFilter;
+    private TextField masterSearchField;
+    private Label masterStatusLabel;
+    private Label masterPageLabel;
+    private Button previousMasterButton;
+    private Button nextMasterButton;
+    private int masterPage = 1;
+    private int masterTotalPages = 1;
 
     public AdminDashboard(Runnable onLogout) {
         this.onLogout = onLogout;
@@ -121,6 +134,9 @@ public class AdminDashboard {
             loadUsers(1);
         });
 
+        Button masterDataButton = menuButton("Data Master");
+        masterDataButton.setOnAction(e -> showMasterDataPage());
+
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
 
@@ -137,6 +153,7 @@ public class AdminDashboard {
                 separator,
                 dashboardButton,
                 usersButton,
+                masterDataButton,
                 spacer,
                 logoutButton
         );
@@ -515,6 +532,470 @@ public class AdminDashboard {
         VBox.setVgrow(userTable, Priority.ALWAYS);
 
         setScrollableContent(content);
+    }
+
+    // ================= MASTER DATA =================
+
+    private void showMasterDataPage() {
+        VBox content = new VBox(18);
+        content.setPadding(new Insets(30));
+
+        Label title = new Label("Master Data");
+        title.setFont(Font.font("Arial", FontWeight.BOLD, 26));
+        title.setTextFill(Color.web(NAVY));
+
+        Label subtitle = new Label(
+                "Kelola kategori pengaduan, instansi, dan wilayah."
+        );
+        subtitle.setTextFill(Color.web(TEXT));
+
+        masterEntityFilter = new ComboBox<>();
+        masterEntityFilter.getItems().addAll(
+                "Kategori", "Instansi", "Wilayah"
+        );
+        masterEntityFilter.setValue("Kategori");
+
+        masterSearchField = new TextField();
+        masterSearchField.setPromptText("Cari data master");
+        HBox.setHgrow(masterSearchField, Priority.ALWAYS);
+
+        Button searchButton = new Button("Cari");
+        Button refreshButton = new Button("Muat Ulang");
+        FlowPane filters = new FlowPane(
+                10, 10, masterEntityFilter, masterSearchField,
+                searchButton, refreshButton
+        );
+        filters.setAlignment(Pos.CENTER_LEFT);
+
+        masterTable = new TableView<>();
+        masterTable.setItems(masterItems);
+        masterTable.setColumnResizePolicy(
+                TableView.CONSTRAINED_RESIZE_POLICY
+        );
+        masterTable.setPrefHeight(420);
+        configureMasterColumns();
+
+        Button addButton = new Button("Tambah");
+        Button editButton = new Button("Edit");
+        Button deleteButton = new Button("Hapus");
+        addButton.setStyle(
+                "-fx-background-color: " + TEAL + ";"
+                + "-fx-text-fill: white; -fx-font-weight: bold;"
+                + "-fx-padding: 10 18;"
+        );
+        editButton.setStyle(
+                "-fx-background-color: " + NAVY + ";"
+                + "-fx-text-fill: white; -fx-font-weight: bold;"
+                + "-fx-padding: 10 18;"
+        );
+        deleteButton.setStyle(
+                "-fx-background-color: #B23B3B;"
+                + "-fx-text-fill: white; -fx-font-weight: bold;"
+                + "-fx-padding: 10 18;"
+        );
+        editButton.setDisable(true);
+        deleteButton.setDisable(true);
+        masterTable.getSelectionModel().selectedItemProperty().addListener(
+                (observable, previous, selected) -> {
+                    editButton.setDisable(selected == null);
+                    deleteButton.setDisable(selected == null);
+                }
+        );
+        addButton.setOnAction(event -> showMasterDataDialog(false));
+        editButton.setOnAction(event -> showMasterDataDialog(true));
+        deleteButton.setOnAction(event -> confirmDeleteMasterData());
+        ButtonBar actions = new ButtonBar();
+        actions.getButtons().addAll(addButton, editButton, deleteButton);
+
+        masterStatusLabel = new Label("Memuat data master...");
+        masterStatusLabel.setTextFill(Color.web(TEXT));
+        previousMasterButton = new Button("Sebelumnya");
+        nextMasterButton = new Button("Berikutnya");
+        masterPageLabel = new Label("Halaman 1 dari 1");
+        HBox pagination = new HBox(
+                10, previousMasterButton, masterPageLabel, nextMasterButton
+        );
+        pagination.setAlignment(Pos.CENTER_RIGHT);
+
+        previousMasterButton.setDisable(true);
+        nextMasterButton.setDisable(true);
+        previousMasterButton.setOnAction(event -> loadMasterData(masterPage - 1));
+        nextMasterButton.setOnAction(event -> loadMasterData(masterPage + 1));
+        masterEntityFilter.setOnAction(event -> {
+            configureMasterColumns();
+            loadMasterData(1);
+        });
+        searchButton.setOnAction(event -> loadMasterData(1));
+        refreshButton.setOnAction(event -> loadMasterData(masterPage));
+        masterSearchField.setOnAction(event -> loadMasterData(1));
+
+        content.getChildren().addAll(
+                title, subtitle, filters, actions, masterStatusLabel,
+                masterTable, pagination
+        );
+        VBox.setVgrow(masterTable, Priority.ALWAYS);
+        setScrollableContent(content);
+        loadMasterData(1);
+    }
+
+    private String selectedMasterEntity() {
+        return switch (masterEntityFilter.getValue()) {
+            case "Instansi" -> "institution";
+            case "Wilayah" -> "region";
+            default -> "category";
+        };
+    }
+
+    private void configureMasterColumns() {
+        if (masterTable == null) {
+            return;
+        }
+        masterTable.getColumns().clear();
+        addMasterColumn("ID", "id");
+        switch (selectedMasterEntity()) {
+            case "institution" -> {
+                addMasterColumn("Nama Instansi", "institution_name");
+                addMasterColumn("Tingkat Pemerintahan", "government_level");
+                addMasterColumn("Wilayah", "region_label");
+            }
+            case "region" -> {
+                addMasterColumn("Desa/Kelurahan", "village");
+                addMasterColumn("Kecamatan", "district");
+                addMasterColumn("Kota/Kabupaten", "city");
+                addMasterColumn("Provinsi", "province");
+            }
+            default -> {
+                addMasterColumn("Nama Kategori", "category_name");
+                addMasterColumn("Deskripsi", "description");
+            }
+        }
+    }
+
+    private void addMasterColumn(String title, String key) {
+        TableColumn<JsonObject, String> column =
+                new TableColumn<>(title);
+        column.setCellValueFactory(data -> {
+            JsonObject row = data.getValue();
+            if ("region_label".equals(key)) {
+                String city = getValue(row, "city");
+                String province = getValue(row, "province");
+                return new SimpleStringProperty(
+                        "-".equals(city) && "-".equals(province)
+                                ? "-" : city + ", " + province
+                );
+            }
+            return new SimpleStringProperty(getValue(row, key));
+        });
+        masterTable.getColumns().add(column);
+    }
+
+    private void loadMasterData(int page) {
+        if (masterTable == null) {
+            return;
+        }
+        masterPage = Math.max(1, page);
+        masterItems.clear();
+        masterStatusLabel.setText("Memuat data master...");
+        String entity = selectedMasterEntity();
+        String query = URLEncoder.encode(
+                masterSearchField.getText().trim(),
+                StandardCharsets.UTF_8
+        );
+        String endpoint = "master/list.php?entity=" + entity
+                + "&q=" + query + "&page=" + masterPage
+                + "&per_page=50";
+
+        Task<JsonObject> task = new Task<>() {
+            @Override
+            protected JsonObject call() throws Exception {
+                HttpResponse<String> response = ApiClient.get(endpoint);
+                JsonObject result = JsonParser.parseString(
+                        response.body()
+                ).getAsJsonObject();
+                if (response.statusCode() < 200
+                        || response.statusCode() >= 300
+                        || !result.has("success")
+                        || !result.get("success").getAsBoolean()) {
+                    throw new Exception(result.has("message")
+                            ? result.get("message").getAsString()
+                            : "Gagal memuat data master.");
+                }
+                return result.getAsJsonObject("data");
+            }
+        };
+        task.setOnSucceeded(event -> {
+            JsonObject data = task.getValue();
+            for (JsonElement element : data.getAsJsonArray("items")) {
+                if (element.isJsonObject()) {
+                    masterItems.add(element.getAsJsonObject());
+                }
+            }
+            JsonObject pagination = data.getAsJsonObject("pagination");
+            masterPage = getIntValue(pagination, "page", 1);
+            masterTotalPages = getIntValue(pagination, "total_pages", 1);
+            int total = getIntValue(pagination, "total", masterItems.size());
+            masterStatusLabel.setText("Jumlah data ditemukan: " + total);
+            masterPageLabel.setText(
+                    "Halaman " + masterPage + " dari " + masterTotalPages
+            );
+            previousMasterButton.setDisable(masterPage <= 1);
+            nextMasterButton.setDisable(masterPage >= masterTotalPages);
+        });
+        task.setOnFailed(event ->
+                masterStatusLabel.setText(
+                        "Gagal memuat data master: "
+                        + task.getException().getMessage()
+                )
+        );
+        Thread thread = new Thread(task);
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private void showMasterDataDialog(boolean editing) {
+        JsonObject selected = editing
+                ? masterTable.getSelectionModel().getSelectedItem() : null;
+        if (editing && selected == null) {
+            return;
+        }
+
+        String entity = selectedMasterEntity();
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle(editing ? "Edit Data Master" : "Tambah Data Master");
+        dialog.setHeaderText(editing ? "Perbarui data" : "Isi data baru");
+        ButtonType saveButton = new ButtonType(
+                "Simpan", ButtonBar.ButtonData.OK_DONE
+        );
+        dialog.getDialogPane().getButtonTypes().addAll(
+                saveButton, ButtonType.CANCEL
+        );
+
+        GridPane grid = new GridPane();
+        grid.setHgap(12);
+        grid.setVgap(12);
+        grid.setPadding(new Insets(15));
+        Map<String, Control> fields = new HashMap<>();
+        ComboBox<String> regionBox = null;
+        Map<String, String> regionIds = new HashMap<>();
+
+        if ("category".equals(entity)) {
+            addMasterTextField(grid, fields, selected, "category_name", "Nama kategori", 0);
+            TextArea description = new TextArea(
+                    editing ? getOptionalValue(selected, "description") : ""
+            );
+            description.setPromptText("Deskripsi (opsional)");
+            description.setWrapText(true);
+            grid.add(new Label("Deskripsi"), 0, 1);
+            grid.add(description, 1, 1);
+            fields.put("description", description);
+        } else if ("institution".equals(entity)) {
+            addMasterTextField(grid, fields, selected, "institution_name", "Nama instansi", 0);
+            addMasterTextField(grid, fields, selected, "government_level", "Tingkat pemerintahan", 1);
+            regionBox = new ComboBox<>();
+            regionBox.setPromptText("Wilayah (opsional)");
+            regionBox.setMaxWidth(Double.MAX_VALUE);
+            grid.add(new Label("Wilayah"), 0, 2);
+            grid.add(regionBox, 1, 2);
+            loadRegionChoices(
+                    regionBox, regionIds,
+                    editing ? getOptionalValue(selected, "region_id") : ""
+            );
+        } else {
+            addMasterTextField(grid, fields, selected, "village", "Desa/Kelurahan", 0);
+            addMasterTextField(grid, fields, selected, "district", "Kecamatan", 1);
+            addMasterTextField(grid, fields, selected, "city", "Kota/Kabupaten", 2);
+            addMasterTextField(grid, fields, selected, "province", "Provinsi", 3);
+        }
+
+        dialog.getDialogPane().setContent(grid);
+        dialog.getDialogPane().setMinWidth(460);
+        ComboBox<String> finalRegionBox = regionBox;
+        dialog.showAndWait().ifPresent(button -> {
+            if (button != saveButton) {
+                return;
+            }
+            JsonObject body = new JsonObject();
+            body.addProperty("entity", entity);
+            if (editing) {
+                body.addProperty("id", getValue(selected, "id"));
+            }
+            for (Map.Entry<String, Control> entry : fields.entrySet()) {
+                String key = entry.getKey();
+                String value = entry.getValue() instanceof TextArea textArea
+                        ? textArea.getText().trim()
+                        : ((TextField) entry.getValue()).getText().trim();
+                body.addProperty(key, value);
+            }
+            if ("institution".equals(entity)) {
+                String regionId = finalRegionBox == null
+                        ? null : regionIds.get(finalRegionBox.getValue());
+                if (regionId == null && editing) {
+                    regionId = getOptionalValue(selected, "region_id");
+                }
+                body.addProperty(
+                        "region_id", regionId == null ? "" : regionId
+                );
+            }
+            sendMasterMutation(
+                    editing ? "master/update.php" : "master/create.php",
+                    body,
+                    editing ? "Data master berhasil diperbarui"
+                            : "Data master berhasil ditambahkan"
+            );
+        });
+    }
+
+    private void addMasterTextField(
+            GridPane grid,
+            Map<String, Control> fields,
+            JsonObject selected,
+            String key,
+            String label,
+            int row
+    ) {
+        TextField field = new TextField(
+                selected == null ? "" : getOptionalValue(selected, key)
+        );
+        field.setPromptText(label);
+        grid.add(new Label(label), 0, row);
+        grid.add(field, 1, row);
+        fields.put(key, field);
+    }
+
+    private void loadRegionChoices(
+            ComboBox<String> combo,
+            Map<String, String> regionIds,
+            String selectedId
+    ) {
+        Task<JsonArray> task = new Task<>() {
+            @Override
+            protected JsonArray call() throws Exception {
+                HttpResponse<String> response = ApiClient.get(
+                        "master/list.php?entity=region&page=1&per_page=100"
+                );
+                JsonObject result = JsonParser.parseString(
+                        response.body()
+                ).getAsJsonObject();
+                if (response.statusCode() < 200
+                        || response.statusCode() >= 300
+                        || !result.has("success")
+                        || !result.get("success").getAsBoolean()) {
+                    throw new Exception(result.has("message")
+                            ? result.get("message").getAsString()
+                            : "Gagal memuat pilihan wilayah.");
+                }
+                return result.getAsJsonObject("data").getAsJsonArray("items");
+            }
+        };
+        task.setOnSucceeded(event -> {
+            combo.getItems().add("Tanpa wilayah");
+            regionIds.put("Tanpa wilayah", "");
+            if (selectedId.isEmpty()) {
+                combo.setValue("Tanpa wilayah");
+            }
+            for (JsonElement element : task.getValue()) {
+                JsonObject region = element.getAsJsonObject();
+                String label = getValue(region, "village") + ", "
+                        + getValue(region, "district") + ", "
+                        + getValue(region, "city") + ", "
+                        + getValue(region, "province") + " (#"
+                        + getValue(region, "id") + ")";
+                combo.getItems().add(label);
+                regionIds.put(label, getValue(region, "id"));
+                if (getValue(region, "id").equals(selectedId)) {
+                    combo.setValue(label);
+                }
+            }
+        });
+        task.setOnFailed(event ->
+                showAlert(
+                        Alert.AlertType.ERROR,
+                        "Gagal Memuat Wilayah",
+                        task.getException().getMessage()
+                )
+        );
+        Thread thread = new Thread(task);
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private void confirmDeleteMasterData() {
+        JsonObject selected = masterTable.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            return;
+        }
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION);
+        confirmation.setTitle("Hapus Data Master");
+        confirmation.setHeaderText("Hapus data terpilih?");
+        confirmation.setContentText(selectedMasterSummary(selected));
+        confirmation.getButtonTypes().setAll(ButtonType.YES, ButtonType.NO);
+        confirmation.showAndWait().ifPresent(button -> {
+            if (button == ButtonType.YES) {
+                JsonObject body = new JsonObject();
+                body.addProperty("entity", selectedMasterEntity());
+                body.addProperty("id", getValue(selected, "id"));
+                sendMasterMutation(
+                        "master/delete.php", body, "Data master berhasil dihapus"
+                );
+            }
+        });
+    }
+
+    private String selectedMasterSummary(JsonObject row) {
+        return switch (selectedMasterEntity()) {
+            case "institution" -> getValue(row, "institution_name");
+            case "region" -> getValue(row, "village") + ", "
+                    + getValue(row, "district") + ", "
+                    + getValue(row, "city") + ", "
+                    + getValue(row, "province");
+            default -> getValue(row, "category_name");
+        };
+    }
+
+    private void sendMasterMutation(
+            String endpoint,
+            JsonObject body,
+            String successMessage
+    ) {
+        Task<JsonObject> task = new Task<>() {
+            @Override
+            protected JsonObject call() throws Exception {
+                HttpResponse<String> response =
+                        ApiClient.post(endpoint, body.toString());
+                JsonObject result = JsonParser.parseString(
+                        response.body()
+                ).getAsJsonObject();
+                if (response.statusCode() < 200
+                        || response.statusCode() >= 300
+                        || !result.has("success")
+                        || !result.get("success").getAsBoolean()) {
+                    throw new Exception(result.has("message")
+                            ? result.get("message").getAsString()
+                            : "Operasi data master gagal.");
+                }
+                return result;
+            }
+        };
+        task.setOnSucceeded(event -> {
+            showAlert(
+                    Alert.AlertType.INFORMATION,
+                    "Berhasil",
+                    getValue(task.getValue(), "message")
+            );
+            loadMasterData(masterPage);
+        });
+        task.setOnFailed(event ->
+                showAlert(
+                        Alert.AlertType.ERROR,
+                        "Operasi Gagal",
+                        task.getException() == null
+                                ? "Operasi data master gagal."
+                                : task.getException().getMessage()
+                )
+        );
+        Thread thread = new Thread(task);
+        thread.setDaemon(true);
+        thread.start();
     }
 
     // ================= LOAD USERS =================
@@ -1167,20 +1648,7 @@ public class AdminDashboard {
         Task<JsonObject> task = new Task<>() {
             @Override
             protected JsonObject call() throws Exception {
-                HttpResponse<String> response =
-                        ApiClient.get("dashboard/stats.php");
-                JsonObject result = JsonParser.parseString(
-                        response.body()
-                ).getAsJsonObject();
-                if (response.statusCode() < 200
-                        || response.statusCode() >= 300
-                        || !result.has("success")
-                        || !result.get("success").getAsBoolean()) {
-                    throw new Exception(result.has("message")
-                            ? result.get("message").getAsString()
-                            : "Gagal memuat statistik admin.");
-                }
-                return result.getAsJsonObject("data");
+                return DashboardService.fetchAdminDashboardData();
             }
         };
 
@@ -1280,6 +1748,15 @@ public class AdminDashboard {
         } catch (Exception ex) {
             return "-";
         }
+    }
+
+    private String getOptionalValue(JsonObject object, String key) {
+        if (object == null
+                || !object.has(key)
+                || object.get(key).isJsonNull()) {
+            return "";
+        }
+        return object.get(key).getAsString();
     }
 
     private int getIntValue(JsonObject object, String key, int fallback) {

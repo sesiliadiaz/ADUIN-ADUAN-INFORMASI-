@@ -8,11 +8,19 @@ package com.aduin.service;
  *
  * @author zerli
  */
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.aduin.model.Complaint;
 import com.aduin.model.ComplaintStatus;
 import com.aduin.model.FollowUp;
+import java.io.IOException;
+import java.net.http.HttpResponse;
 import java.util.List;
 
+/**
+ * Provides in-memory complaint summaries and fetches the Admin dashboard
+ * payload, including recent activity, from the PHP dashboard endpoint.
+ */
 public class DashboardService {
 
     private List<Complaint> complaints;
@@ -20,6 +28,24 @@ public class DashboardService {
     // Constructor
     public DashboardService(List<Complaint> complaints) {
         this.complaints = complaints;
+    }
+
+    public static JsonObject fetchAdminDashboardData()
+            throws IOException, InterruptedException {
+        HttpResponse<String> response =
+                ApiClient.get("dashboard/stats.php");
+        JsonObject result = JsonParser.parseString(
+                response.body()
+        ).getAsJsonObject();
+        if (response.statusCode() < 200
+                || response.statusCode() >= 300
+                || !result.has("success")
+                || !result.get("success").getAsBoolean()) {
+            throw new IOException(result.has("message")
+                    ? result.get("message").getAsString()
+                    : "Gagal memuat statistik dan aktivitas Admin.");
+        }
+        return result.getAsJsonObject("data");
     }
 
     // Menghitung seluruh pengaduan
