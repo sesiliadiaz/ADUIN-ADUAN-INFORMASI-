@@ -15,12 +15,16 @@ import javafx.application.Application;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextFlow;
 import javafx.stage.Stage;
 
 public class ADUIN extends Application {
@@ -43,43 +47,102 @@ public class ADUIN extends Application {
 
     private void showLoginPage() {
 
-        VBox leftPanel = createBrandPanel();
+        StackPane leftPanel = createBrandPanel();
 
-        VBox rightPanel = new VBox(15);
-        rightPanel.setAlignment(Pos.CENTER);
-        rightPanel.setPadding(new Insets(45, 65, 45, 65));
-        rightPanel.setPrefWidth(550);
-        rightPanel.setStyle("-fx-background-color: white;");
+        StackPane rightPanel = new StackPane();
+        rightPanel.setPrefWidth(770);
+        rightPanel.setMinWidth(770);
+        rightPanel.setMaxWidth(770);
+        rightPanel.setStyle(
+                "-fx-background-color: linear-gradient(to bottom right, "
+                + "#FFFFFF, #F1F6FA);"
+        );
 
         Label welcome = new Label("Selamat Datang!");
-        welcome.setFont(Font.font("Arial", FontWeight.BOLD, 27));
-        welcome.setTextFill(Color.web(NAVY));
+        welcome.setFont(Font.font("Arial", FontWeight.BOLD, 38));
+        welcome.setTextFill(Color.web("#172F4C"));
 
         Label subtitle = new Label(
                 "Silakan masuk ke akun ADUIN Anda"
         );
-        subtitle.setTextFill(Color.web("#778494"));
+        subtitle.setFont(Font.font("Arial", 19));
+        subtitle.setTextFill(Color.web("#65717E"));
 
         Label emailLabel = createLabel("Email");
-        TextField emailField = createTextField(
-                "Masukkan email Anda"
-        );
+        emailLabel.setFont(Font.font("Arial", FontWeight.BOLD, 16));
+        TextField emailField = createTextField("Email");
+        styleLoginField(emailField);
+        HBox emailInput = createLoginInput("✉", emailField, null);
 
         Label passwordLabel = createLabel("Password");
+        passwordLabel.setFont(Font.font("Arial", FontWeight.BOLD, 16));
         PasswordField passwordField = createPasswordField(
-                "Masukkan password Anda"
+                "Masukkan password Anda");
+        TextField visiblePasswordField = createTextField(
+                "Masukkan password Anda");
+        styleLoginField(passwordField);
+        styleLoginField(visiblePasswordField);
+        visiblePasswordField.textProperty().bindBidirectional(
+                passwordField.textProperty());
+        visiblePasswordField.setVisible(false);
+        visiblePasswordField.setManaged(false);
+
+        StackPane passwordInput = new StackPane(
+                passwordField,
+                visiblePasswordField);
+        passwordInput.setAlignment(Pos.CENTER_LEFT);
+
+        Button togglePassword = new Button("◉");
+        togglePassword.setFocusTraversable(false);
+        togglePassword.setStyle(
+                "-fx-background-color: transparent;"
+                + "-fx-text-fill: #8793A0;"
+                + "-fx-font-size: 19px;"
+                + "-fx-cursor: hand;"
         );
+        togglePassword.setOnAction(event -> {
+            boolean showPassword = passwordField.isVisible();
+            passwordField.setVisible(!showPassword);
+            passwordField.setManaged(!showPassword);
+            visiblePasswordField.setVisible(showPassword);
+            visiblePasswordField.setManaged(showPassword);
+            if (showPassword) {
+                visiblePasswordField.requestFocus();
+                visiblePasswordField.positionCaret(
+                        visiblePasswordField.getText().length());
+            } else {
+                passwordField.requestFocus();
+                passwordField.positionCaret(passwordField.getText().length());
+            }
+        });
+        HBox passwordRow = createLoginInput(
+                "▣", passwordInput, togglePassword);
 
         Button loginButton = createButton("LOGIN", NAVY);
-
-        Label registerLink = createLink(
-                "Belum memiliki akun? Daftar di sini"
+        loginButton.setPrefHeight(62);
+        loginButton.setFont(Font.font("Arial", FontWeight.BOLD, 18));
+        loginButton.setStyle(
+                "-fx-background-color: linear-gradient(to right, "
+                + "#173B63, #23698A);"
+                + "-fx-background-radius: 12;"
+                + "-fx-cursor: hand;"
+                + "-fx-effect: dropshadow(gaussian, rgba(23,59,99,0.22), "
+                + "14, 0.15, 0, 5);"
         );
+
+        TextFlow registerLink = new TextFlow(
+                createLinkText("Belum memiliki akun? "),
+                createLinkText("Daftar di sini")
+        );
+        registerLink.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+        registerLink.setStyle("-fx-cursor: hand;");
 
         loginButton.setOnAction(event -> {
 
             String email = emailField.getText().trim();
-            String password = passwordField.getText();
+            String password = passwordField.isVisible()
+                    ? passwordField.getText()
+                    : visiblePasswordField.getText();
 
             if (email.isEmpty() || password.isEmpty()) {
                 showAlert(
@@ -250,35 +313,118 @@ public class ADUIN extends Application {
         VBox.setVgrow(bottomSpacer, Priority.ALWAYS);
 
         Label footer = createFooter();
+        footer.setFont(Font.font("Arial", 14));
+        footer.setTextFill(Color.web("#84909B"));
 
-        rightPanel.getChildren().addAll(
+        VBox form = new VBox(16,
                 welcome,
                 subtitle,
                 spacer,
                 emailLabel,
-                emailField,
+                emailInput,
                 passwordLabel,
-                passwordField,
+                passwordRow,
                 loginButton,
                 registerLink,
                 bottomSpacer,
-                footer
+                footer);
+        form.setAlignment(Pos.CENTER);
+        form.setPadding(new Insets(45, 90, 30, 90));
+        form.setMaxWidth(Double.MAX_VALUE);
+
+        Pane decoration = createLoginDecoration();
+        rightPanel.getChildren().addAll(decoration, form);
+        StackPane.setAlignment(form, Pos.CENTER);
+
+        showPage(leftPanel, rightPanel, "ADUIN - Login", 1260, 780);
+    }
+
+    private Text createLinkText(String value) {
+        Text text = new Text(value);
+        text.setFont(Font.font("Arial", 17));
+        text.setFill(Color.web(TEAL));
+        return text;
+    }
+
+    private void styleLoginField(TextInputControl field) {
+        field.setStyle(
+                "-fx-background-color: transparent;"
+                + "-fx-background-insets: 0;"
+                + "-fx-border-color: transparent;"
+                + "-fx-padding: 8 2 8 2;"
+                + "-fx-font-size: 17px;"
+        );
+    }
+
+    private HBox createLoginInput(String icon, Node input, Node trailing) {
+        Label iconLabel = new Label(icon);
+        iconLabel.setFont(Font.font("Arial", 22));
+        iconLabel.setTextFill(Color.web("#8793A0"));
+        iconLabel.setMinWidth(30);
+        iconLabel.setAlignment(Pos.CENTER);
+
+        HBox row = new HBox(12);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPadding(new Insets(8, 14, 8, 14));
+        row.setMinHeight(58);
+        row.setPrefHeight(58);
+        row.setMaxWidth(Double.MAX_VALUE);
+        row.setStyle(
+                "-fx-background-color: rgba(255,255,255,0.92);"
+                + "-fx-background-radius: 12;"
+                + "-fx-border-color: #D1D8DF;"
+                + "-fx-border-radius: 12;"
+                + "-fx-border-width: 1.5;"
         );
 
-        showPage(leftPanel, rightPanel, "ADUIN - Login", 900, 550);
+        HBox.setHgrow(input, Priority.ALWAYS);
+        row.getChildren().add(iconLabel);
+        row.getChildren().add(input);
+        if (trailing != null) {
+            row.getChildren().add(trailing);
+        }
+        return row;
+    }
+
+    private Pane createLoginDecoration() {
+        Pane decoration = new Pane();
+        decoration.setMouseTransparent(true);
+
+        addDecorationIcon(decoration, "✚", 570, 20, 54);
+        addDecorationIcon(decoration, "⌂", 670, 70, 50);
+        addDecorationIcon(decoration, "♧", 620, 150, 44);
+        addDecorationIcon(decoration, "⌂", 15, 595, 48);
+        addDecorationIcon(decoration, "♧", 90, 660, 42);
+        addDecorationIcon(decoration, "✆", 175, 650, 46);
+        return decoration;
+    }
+
+    private void addDecorationIcon(
+            Pane pane, String glyph, double x, double y, double size) {
+        Label icon = new Label(glyph);
+        icon.setFont(Font.font("Arial", size));
+        icon.setTextFill(Color.web("#8EA3B5", 0.2));
+        icon.setLayoutX(x);
+        icon.setLayoutY(y);
+        pane.getChildren().add(icon);
     }
 
     // ================= REGISTER PAGE =================
 
     private void showRegisterPage() {
 
-        VBox leftPanel = createBrandPanel();
+        StackPane leftPanel = createBrandPanel();
 
         VBox rightPanel = new VBox(10);
         rightPanel.setAlignment(Pos.CENTER);
-        rightPanel.setPadding(new Insets(25, 65, 25, 65));
-        rightPanel.setPrefWidth(550);
-        rightPanel.setStyle("-fx-background-color: white;");
+        rightPanel.setPadding(new Insets(25, 90, 25, 90));
+        rightPanel.setPrefWidth(770);
+        rightPanel.setMinWidth(770);
+        rightPanel.setMaxWidth(770);
+        rightPanel.setStyle(
+                "-fx-background-color: linear-gradient(to bottom right, "
+                + "#FFFFFF, #F1F6FA);"
+        );
 
         Label title = new Label("Buat Akun Baru");
         title.setFont(Font.font("Arial", FontWeight.BOLD, 27));
@@ -451,27 +597,52 @@ public class ADUIN extends Application {
                 leftPanel,
                 rightPanel,
                 "ADUIN - Registrasi",
-                900,
-                650
+                1260,
+                780
         );
     }
 
     // ================= BRAND PANEL =================
 
-    private VBox createBrandPanel() {
+    private StackPane createBrandPanel() {
 
-        VBox panel = new VBox(20);
-        panel.setAlignment(Pos.CENTER_LEFT);
-        panel.setPadding(new Insets(50));
-        panel.setPrefWidth(350);
-        panel.setStyle("-fx-background-color: " + NAVY + ";");
+        StackPane panel = new StackPane();
+        panel.setPrefWidth(490);
+        panel.setMinWidth(490);
+        panel.setMaxWidth(490);
+        panel.setStyle(
+                "-fx-background-color: linear-gradient(to bottom right, "
+                + "#173B63 0%, #155B78 58%, #168A91 100%);"
+        );
 
-        Label logo = new Label("ADUIN");
-        logo.setFont(Font.font("Arial", FontWeight.BOLD, 38));
+        Pane decoration = new Pane();
+        decoration.setMouseTransparent(true);
+        decoration.getChildren().addAll(
+                createCircle(90, 50, 145, "#7DD9E0", 0.07),
+                createCircle(90, 50, 112, "#A5E8EA", 0.08),
+                createCircle(475, 790, 220, "#8BE0D8", 0.08),
+                createCircle(470, 790, 185, "#A5E8EA", 0.12)
+        );
+        addBrandTile(decoration, "🚒", 36, 120);
+        addBrandTile(decoration, "⚕", 140, 58);
+        addBrandTile(decoration, "🚸", 282, 36);
+        addBrandTile(decoration, "🏫", 374, 151);
+        addBrandTile(decoration, "🚌", 44, 594);
+        addBrandTile(decoration, "🌳", 141, 675);
+        addBrandTile(decoration, "🏥", 278, 657);
+        addBrandTile(decoration, "🚦", 375, 586);
+
+        VBox content = new VBox(22);
+        content.setAlignment(Pos.CENTER_LEFT);
+        content.setPadding(new Insets(40, 58, 40, 70));
+        content.setMaxWidth(Double.MAX_VALUE);
+
+        Label logo = new Label("ADUIN  ◈");
+        logo.setFont(Font.font("Arial", FontWeight.BOLD, 48));
         logo.setTextFill(Color.WHITE);
 
         Label tagline = new Label("Aduan & Informasi");
-        tagline.setFont(Font.font("Arial", 20));
+        tagline.setFont(Font.font("Arial", 28));
         tagline.setTextFill(Color.WHITE);
 
         Label description = new Label(
@@ -480,24 +651,61 @@ public class ADUIN extends Application {
                 + "secara transparan dalam satu platform."
         );
 
-        description.setFont(Font.font("Arial", 14));
+        description.setFont(Font.font("Arial", 18));
         description.setTextFill(Color.web("#DCE8F5"));
-        description.setLineSpacing(8);
+        description.setLineSpacing(10);
 
         Label accent = new Label(
                 "TRANSPARAN • RESPONSIF • TERPERCAYA"
         );
-        accent.setFont(Font.font("Arial", FontWeight.BOLD, 10));
+        accent.setFont(Font.font("Arial", FontWeight.BOLD, 13));
         accent.setTextFill(Color.web("#69D3C5"));
+        accent.setPadding(new Insets(8, 14, 8, 14));
+        accent.setStyle(
+                "-fx-background-color: rgba(255,255,255,0.16);"
+                + "-fx-background-radius: 18;"
+                + "-fx-border-color: rgba(255,255,255,0.28);"
+                + "-fx-border-radius: 18;"
+        );
 
-        panel.getChildren().addAll(
+        content.getChildren().addAll(
                 logo,
                 tagline,
                 description,
                 accent
         );
 
+        panel.getChildren().addAll(decoration, content);
+        StackPane.setAlignment(content, Pos.CENTER_LEFT);
         return panel;
+    }
+
+    private Circle createCircle(
+            double x, double y, double radius, String color, double opacity) {
+        Circle circle = new Circle(x, y, radius);
+        circle.setFill(Color.web(color, opacity));
+        circle.setStroke(Color.web("#A5E8EA", opacity + 0.08));
+        circle.setStrokeWidth(1.5);
+        return circle;
+    }
+
+    private void addBrandTile(Pane pane, String glyph, double x, double y) {
+        StackPane tile = new StackPane();
+        tile.setLayoutX(x);
+        tile.setLayoutY(y);
+        tile.setPrefSize(70, 70);
+        tile.setStyle(
+                "-fx-background-color: rgba(255,255,255,0.16);"
+                + "-fx-background-radius: 12;"
+                + "-fx-border-color: rgba(255,255,255,0.36);"
+                + "-fx-border-radius: 12;"
+                + "-fx-border-width: 1.5;"
+        );
+
+        Label icon = new Label(glyph);
+        icon.setFont(Font.font("Segoe UI Emoji", 30));
+        tile.getChildren().add(icon);
+        pane.getChildren().add(tile);
     }
 
     // ================= COMPONENT HELPERS =================
@@ -554,8 +762,9 @@ public class ADUIN extends Application {
         button.setTextFill(Color.WHITE);
 
         button.setStyle(
-                "-fx-background-color: " + color + ";"
-                + "-fx-background-radius: 7;"
+                "-fx-background-color: linear-gradient(to right, "
+                + color + ", #23698A);"
+                + "-fx-background-radius: 12;"
                 + "-fx-cursor: hand;"
         );
 
@@ -575,7 +784,7 @@ public class ADUIN extends Application {
     private Label createFooter() {
 
         Label footer = new Label("ADUIN - Aduan & Informasi");
-        footer.setFont(Font.font("Arial", 11));
+        footer.setFont(Font.font("Arial", 14));
         footer.setTextFill(Color.web("#999999"));
 
         return footer;
@@ -597,8 +806,8 @@ public class ADUIN extends Application {
     // ================= PAGE NAVIGATION =================
 
     private void showPage(
-            VBox leftPanel,
-            VBox rightPanel,
+            Region leftPanel,
+            Region rightPanel,
             String title,
             int width,
             int height
