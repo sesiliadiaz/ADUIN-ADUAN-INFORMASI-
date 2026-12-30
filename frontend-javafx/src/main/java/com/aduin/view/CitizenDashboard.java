@@ -50,6 +50,8 @@ public class CitizenDashboard {
     private Stage stage;
     private BorderPane root;
     private VBox content;
+    private final List<Button> navigationButtons = new ArrayList<>();
+    private Button selectedNavigationButton;
 
     // ================= SHOW =================
 
@@ -60,10 +62,11 @@ public class CitizenDashboard {
         root = new BorderPane();
         root.setLeft(createSidebar());
         root.setTop(createHeader());
+        root.setStyle("-fx-background-color: #F1F5F8;");
 
         showDashboard();
 
-        Scene scene = new Scene(root, 1100, 700);
+        Scene scene = new Scene(root, 1200, 780);
 
         stage.setTitle("ADUIN - Dashboard Masyarakat");
         stage.setScene(scene);
@@ -75,39 +78,68 @@ public class CitizenDashboard {
 
     private VBox createSidebar() {
 
-        VBox sidebar = new VBox(12);
-        sidebar.setPadding(new Insets(25, 15, 25, 15));
-        sidebar.setPrefWidth(230);
-        sidebar.setStyle("-fx-background-color: " + NAVY + ";");
+        VBox sidebar = new VBox(13);
+        sidebar.setPadding(new Insets(28, 16, 24, 16));
+        sidebar.setPrefWidth(252);
+        sidebar.setMinWidth(252);
+        sidebar.setMaxWidth(252);
+        sidebar.setStyle(
+            "-fx-background-color: linear-gradient(to bottom, "
+            + "#173B63 0%, #164F6B 57%, #167C82 100%);"
+        );
 
-        Label logo = new Label("ADUIN");
-        logo.setFont(Font.font("Arial", FontWeight.BOLD, 30));
+        Label logo = new Label("◈  ADUIN");
+        logo.setFont(Font.font("Arial", FontWeight.BOLD, 29));
         logo.setTextFill(Color.WHITE);
 
         Label subtitle = new Label("Aduan & Informasi");
+        subtitle.setFont(Font.font("Arial", 14));
         subtitle.setTextFill(Color.web("#DCE8F5"));
+        VBox brand = new VBox(2, logo, subtitle);
+        brand.setPadding(new Insets(2, 0, 20, 2));
 
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
 
-        Button dashboardBtn = menuButton("Dashboard");
-        Button createBtn = menuButton("Ajukan Pengaduan");
-        Button listBtn = menuButton("Pengaduan Saya");
-        Button evidenceBtn = menuButton("Upload Bukti");
-        Button trackingBtn = menuButton("Tracking Status");
-        Button confirmBtn = menuButton("Konfirmasi Penyelesaian");
-        Button logoutBtn = menuButton("Logout");
+        navigationButtons.clear();
+        Button dashboardBtn = menuButton("▦", "Dashboard");
+        Button createBtn = menuButton("＋", "Ajukan Pengaduan");
+        Button listBtn = menuButton("▱", "Pengaduan Saya");
+        Button evidenceBtn = menuButton("⇧", "Upload Bukti");
+        Button trackingBtn = menuButton("⌖", "Tracking Status");
+        Button confirmBtn = menuButton("◉", "Konfirmasi Penyelesaian");
+        Button logoutBtn = menuButton("↪", "Logout");
+        selectedNavigationButton = dashboardBtn;
+        navigationButtons.forEach(this::styleNavigationButton);
 
-        dashboardBtn.setOnAction(event -> showDashboard());
-        createBtn.setOnAction(event -> showComplaintForm());
-        listBtn.setOnAction(event -> showMyComplaints());
-        evidenceBtn.setOnAction(event -> showEvidenceUpload());
-        trackingBtn.setOnAction(event -> showTracking());
-        confirmBtn.setOnAction(event -> showConfirmation());
+        dashboardBtn.setOnAction(event -> {
+            selectNavigationButton(dashboardBtn);
+            showDashboard();
+        });
+        createBtn.setOnAction(event -> {
+            selectNavigationButton(createBtn);
+            showComplaintForm();
+        });
+        listBtn.setOnAction(event -> {
+            selectNavigationButton(listBtn);
+            showMyComplaints();
+        });
+        evidenceBtn.setOnAction(event -> {
+            selectNavigationButton(evidenceBtn);
+            showEvidenceUpload();
+        });
+        trackingBtn.setOnAction(event -> {
+            selectNavigationButton(trackingBtn);
+            showTracking();
+        });
+        confirmBtn.setOnAction(event -> {
+            selectNavigationButton(confirmBtn);
+            showConfirmation();
+        });
         logoutBtn.setOnAction(event -> logout());
 
         sidebar.getChildren().addAll(
-            logo, subtitle, new Separator(),
+            brand, new Separator(),
             dashboardBtn, createBtn, listBtn, evidenceBtn,
             trackingBtn, confirmBtn, spacer, logoutBtn
         );
@@ -115,41 +147,53 @@ public class CitizenDashboard {
         return sidebar;
     }
 
-    private Button menuButton(String text) {
+    private Button menuButton(String icon, String text) {
 
-        Button button = new Button(text);
+        Button button = new Button(icon + "    " + text);
         button.setMaxWidth(Double.MAX_VALUE);
         button.setAlignment(Pos.CENTER_LEFT);
-        button.setPrefHeight(42);
+        button.setPrefHeight(46);
         button.setTextFill(Color.WHITE);
-        button.setFont(Font.font("Arial", 13));
-
-        button.setStyle(
-            "-fx-background-color: transparent;"
-            + "-fx-cursor: hand;"
-            + "-fx-background-radius: 7;"
-            + "-fx-padding: 10;"
-        );
+        button.setFont(Font.font("Arial", 14));
+        button.setUserData(text);
+        navigationButtons.add(button);
+        styleNavigationButton(button);
 
         button.setOnMouseEntered(event ->
-            button.setStyle(
-                "-fx-background-color: #2A9D8F;"
-                + "-fx-text-fill: white;"
-                + "-fx-background-radius: 7;"
-                + "-fx-padding: 10;"
-            )
+            styleNavigationButton(button, true)
         );
 
         button.setOnMouseExited(event ->
-            button.setStyle(
-                "-fx-background-color: transparent;"
-                + "-fx-text-fill: white;"
-                + "-fx-background-radius: 7;"
-                + "-fx-padding: 10;"
-            )
+            styleNavigationButton(button)
         );
 
         return button;
+    }
+
+    private void selectNavigationButton(Button selected) {
+        selectedNavigationButton = selected;
+        navigationButtons.forEach(this::styleNavigationButton);
+    }
+
+    private void styleNavigationButton(Button button) {
+        styleNavigationButton(button, false);
+    }
+
+    private void styleNavigationButton(Button button, boolean hovered) {
+        boolean selected = button == selectedNavigationButton;
+        String background = selected
+            ? "#20A99F"
+            : hovered ? "rgba(255,255,255,0.12)" : "transparent";
+        button.setStyle(
+            "-fx-background-color: " + background + ";"
+            + "-fx-text-fill: #F4FBFD;"
+            + "-fx-background-radius: 10;"
+            + "-fx-cursor: hand;"
+            + "-fx-padding: 10 13 10 13;"
+            + (selected
+                ? "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.12), 8, 0, 0, 3);"
+                : "")
+        );
     }
 
     // ================= HEADER =================
@@ -158,14 +202,24 @@ public class CitizenDashboard {
 
         HBox header = new HBox();
         header.setAlignment(Pos.CENTER_RIGHT);
-        header.setPadding(new Insets(18, 30, 18, 30));
-        header.setStyle("-fx-background-color: white;");
+        header.setPadding(new Insets(14, 30, 14, 30));
+        header.setStyle(
+            "-fx-background-color: white;"
+            + "-fx-border-color: transparent transparent #E4E9ED transparent;"
+        );
 
+        Label userIcon = new Label("♙");
+        userIcon.setFont(Font.font("Arial", 20));
+        userIcon.setTextFill(Color.web("#526678"));
         Label role = new Label("Masyarakat  |  Citizen");
         role.setFont(Font.font("Arial", FontWeight.BOLD, 14));
         role.setTextFill(Color.web(NAVY));
 
-        header.getChildren().add(role);
+        Label dropdown = new Label("⌄");
+        dropdown.setFont(Font.font("Arial", 17));
+        dropdown.setTextFill(Color.web("#71808D"));
+        header.setSpacing(10);
+        header.getChildren().addAll(userIcon, role, dropdown);
 
         return header;
     }
@@ -174,25 +228,46 @@ public class CitizenDashboard {
 
     private void setContent(String title, String subtitle) {
 
-        content = new VBox(20);
-        content.setPadding(new Insets(30));
-        content.setStyle("-fx-background-color: " + BG + ";");
+        content = new VBox(18);
+        content.setPadding(new Insets(32, 34, 36, 34));
+        content.setStyle(
+            "-fx-background-color: linear-gradient(to bottom right, "
+            + "#F5F8FA, #EDF3F7);"
+        );
 
         Label heading = new Label(title);
-        heading.setFont(Font.font("Arial", FontWeight.BOLD, 25));
-        heading.setTextFill(Color.web(NAVY));
+        heading.setFont(Font.font("Arial", FontWeight.BOLD, 29));
+        heading.setTextFill(Color.web("#142C43"));
 
         Label description = new Label(subtitle);
-        description.setFont(Font.font("Arial", 14));
-        description.setTextFill(Color.web("#778494"));
+        description.setFont(Font.font("Arial", 16));
+        description.setTextFill(Color.web("#657583"));
 
-        content.getChildren().addAll(heading, description);
+        if ("Selamat Datang di ADUIN!".equals(title)) {
+            Label banner = new Label("👋  Welcome banner");
+            banner.setFont(Font.font("Arial", 13));
+            banner.setTextFill(Color.web("#526678"));
+            banner.setPadding(new Insets(6, 11, 6, 11));
+            banner.setStyle(
+                "-fx-background-color: #E8EEF2;"
+                + "-fx-background-radius: 12;"
+                + "-fx-border-color: #D8E0E6;"
+                + "-fx-border-radius: 12;"
+            );
+            HBox headingRow = new HBox(12, heading, banner);
+            headingRow.setAlignment(Pos.CENTER_LEFT);
+            content.getChildren().addAll(headingRow, description);
+        } else {
+            content.getChildren().addAll(heading, description);
+        }
 
         ScrollPane scroll = new ScrollPane(content);
         scroll.setFitToWidth(true);
+        scroll.setFitToHeight(false);
         scroll.setStyle(
             "-fx-background: " + BG + ";"
             + "-fx-background-color: " + BG + ";"
+            + "-fx-border-color: transparent;"
         );
 
         root.setCenter(scroll);
@@ -359,11 +434,7 @@ public class CitizenDashboard {
                 JsonObject complaint = complaints.get(i);
 
                 recent.getChildren().add(
-                    createComplaintCard(
-                        getJsonValue(complaint, "title"),
-                        getJsonValue(complaint, "category_name"),
-                        getJsonValue(complaint, "status")
-                    )
+                    createComplaintCard(complaint)
                 );
             }
 
@@ -397,63 +468,149 @@ public class CitizenDashboard {
         String title, String value, String color
     ) {
 
-        VBox card = new VBox(12);
-        card.setPadding(new Insets(20));
-        card.setPrefWidth(220);
+        VBox card = new VBox(8);
+        card.setPadding(new Insets(20, 18, 18, 20));
+        card.setMinWidth(150);
+        card.setMaxWidth(Double.MAX_VALUE);
 
         card.setStyle(
             "-fx-background-color: white;"
-            + "-fx-background-radius: 10;"
+            + "-fx-background-radius: 13;"
+            + "-fx-border-color: #E1E7EB;"
+            + "-fx-border-radius: 13;"
+            + "-fx-effect: dropshadow(gaussian, rgba(32,52,68,0.08), "
+            + "8, 0.12, 0, 2);"
         );
 
         Label number = new Label(value);
-        number.setFont(Font.font("Arial", FontWeight.BOLD, 28));
+        number.setFont(Font.font("Arial", FontWeight.BOLD, 34));
         number.setTextFill(Color.web(color));
 
+        String iconText = switch (title) {
+            case "Total Pengaduan" -> "▱";
+            case "Sedang Diproses" -> "◷";
+            case "Selesai" -> "✓";
+            default -> "⊗";
+        };
+        Label icon = new Label(iconText);
+        icon.setFont(Font.font("Arial", FontWeight.BOLD, 23));
+        icon.setTextFill(Color.web(color));
+        icon.setAlignment(Pos.CENTER);
+        icon.setMinSize(42, 42);
+        icon.setStyle(
+            "-fx-background-color: " + iconBackground(color) + ";"
+            + "-fx-background-radius: 11;"
+        );
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox valueRow = new HBox(number, spacer, icon);
+        valueRow.setAlignment(Pos.CENTER_LEFT);
+
         Label name = new Label(title);
-        name.setFont(Font.font("Arial", 13));
+        name.setFont(Font.font("Arial", 14));
         name.setTextFill(Color.web(TEXT));
 
-        card.getChildren().addAll(number, name);
+        card.getChildren().addAll(valueRow, name);
+        HBox.setHgrow(card, Priority.ALWAYS);
 
         return card;
     }
 
+    private String iconBackground(String color) {
+        return switch (color) {
+            case "#D69B36" -> "#FFF3D7";
+            case "#2A9D8F" -> "#DFF4EC";
+            case "#C65B5B" -> "#FCE6E6";
+            default -> "#E4F0F8";
+        };
+    }
+
     // ================= COMPLAINT CARD =================
 
-    private VBox createComplaintCard(
-        String title, String category, String status
-    ) {
+    private VBox createComplaintCard(JsonObject complaint) {
 
-        VBox card = new VBox(8);
-        card.setPadding(new Insets(18));
+        VBox card = new VBox(7);
+        card.setPadding(new Insets(18, 20, 18, 20));
 
         card.setStyle(
             "-fx-background-color: white;"
-            + "-fx-background-radius: 10;"
+            + "-fx-background-radius: 13;"
+            + "-fx-border-color: #E1E7EB;"
+            + "-fx-border-radius: 13;"
+            + "-fx-effect: dropshadow(gaussian, rgba(32,52,68,0.07), "
+            + "7, 0.12, 0, 2);"
         );
 
-        Label complaintTitle = new Label(title);
+        Label complaintTitle = new Label(
+            getJsonValue(complaint, "title")
+        );
         complaintTitle.setFont(
-            Font.font("Arial", FontWeight.BOLD, 15)
+            Font.font("Arial", FontWeight.BOLD, 16)
         );
-        complaintTitle.setTextFill(Color.web(NAVY));
+        complaintTitle.setTextFill(Color.web("#1D3042"));
+        complaintTitle.setWrapText(true);
 
-        Label categoryLabel =
-            new Label("Kategori: " + category);
-
-        categoryLabel.setTextFill(Color.web("#778494"));
-
-        Label statusLabel =
-            new Label("Status: " + status);
-
-        statusLabel.setTextFill(Color.web(TEAL));
-
-        card.getChildren().addAll(
-            complaintTitle, categoryLabel, statusLabel
+        String status = getJsonValue(complaint, "status");
+        Label statusLabel = new Label(status);
+        statusLabel.setFont(Font.font("Arial", FontWeight.BOLD, 11));
+        statusLabel.setTextFill(Color.web(statusTextColor(status)));
+        statusLabel.setPadding(new Insets(5, 10, 5, 10));
+        statusLabel.setStyle(
+            "-fx-background-color: " + statusBackground(status) + ";"
+            + "-fx-background-radius: 12;"
+            + "-fx-border-color: " + statusBorder(status) + ";"
+            + "-fx-border-radius: 12;"
         );
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox titleRow = new HBox(12, complaintTitle, spacer, statusLabel);
+        titleRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(complaintTitle, Priority.ALWAYS);
+
+        Label categoryLabel = new Label(
+            "⚒  Kategori: " + getJsonValue(complaint, "category_name")
+        );
+        categoryLabel.setFont(Font.font("Arial", 14));
+        categoryLabel.setTextFill(Color.web("#667581"));
+
+        int complaintId = complaint.get("id").getAsInt();
+        Label codeLabel = new Label(
+            "▣  ADU-" + String.format("%03d", complaintId)
+        );
+        codeLabel.setFont(Font.font("Arial", 13));
+        codeLabel.setTextFill(Color.web("#75838E"));
+
+        card.getChildren().addAll(titleRow, categoryLabel, codeLabel);
 
         return card;
+    }
+
+    private String statusTextColor(String status) {
+        return switch (status) {
+            case "SELESAI" -> "#23745E";
+            case "DITOLAK" -> "#A84444";
+            case "SEDANG_DIPROSES", "MENUNGGU_TINDAK_LANJUT" -> "#94631F";
+            default -> "#80612A";
+        };
+    }
+
+    private String statusBackground(String status) {
+        return switch (status) {
+            case "SELESAI" -> "#E0F4E9";
+            case "DITOLAK" -> "#FCE7E7";
+            case "SEDANG_DIPROSES", "MENUNGGU_TINDAK_LANJUT" -> "#FFF0D7";
+            default -> "#FFF3D2";
+        };
+    }
+
+    private String statusBorder(String status) {
+        return switch (status) {
+            case "SELESAI" -> "#BCE4CB";
+            case "DITOLAK" -> "#F0CACA";
+            case "SEDANG_DIPROSES", "MENUNGGU_TINDAK_LANJUT" -> "#ECD7AE";
+            default -> "#EBD89D";
+        };
     }
 
     // ================= FORM PENGADUAN =================
@@ -777,11 +934,7 @@ public class CitizenDashboard {
             for (JsonObject complaint : complaints) {
 
                 content.getChildren().add(
-                    createComplaintCard(
-                        getJsonValue(complaint, "title"),
-                        getJsonValue(complaint, "category_name"),
-                        getJsonValue(complaint, "status")
-                    )
+                    createComplaintCard(complaint)
                 );
             }
         });
