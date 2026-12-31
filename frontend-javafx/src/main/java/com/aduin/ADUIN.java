@@ -132,6 +132,23 @@ public class ADUIN extends Application {
                 "▣", passwordInput, togglePassword);
 
         Button loginButton = createButton("LOGIN", NAVY);
+
+        // Menjadikan Login sebagai tombol default agar Enter dapat menjalankan login.
+        loginButton.setDefaultButton(true);
+
+        // Enter pada email memindahkan fokus ke kolom password.
+        emailField.setOnAction(event -> {
+            if (passwordField.isVisible()) {
+                passwordField.requestFocus();
+            } else {
+                visiblePasswordField.requestFocus();
+            }
+        });
+
+        // Enter pada password langsung menjalankan proses login.
+        passwordField.setOnAction(event -> loginButton.fire());
+        visiblePasswordField.setOnAction(event -> loginButton.fire());
+
         loginButton.setPrefHeight(62);
         loginButton.setFont(Font.font("Arial", FontWeight.BOLD, 18));
         loginButton.setStyle(

@@ -81,8 +81,9 @@ public class OfficerDashboard {
 
     private VBox createSidebar() {
 
-        VBox sidebar = new VBox(13);
-        sidebar.setPadding(new Insets(28, 16, 24, 16));
+        VBox sidebar = new VBox(11);
+        sidebar.setPadding(new Insets(24, 16, 12, 16));
+        sidebar.setMinHeight(0);
         sidebar.setPrefWidth(252);
         sidebar.setMinWidth(252);
         sidebar.setMaxWidth(252);
@@ -287,13 +288,20 @@ public class OfficerDashboard {
         TableView<JsonObject> recentTable =
                 createComplaintTable();
 
-        int limit = Math.min(5, complaints.size());
+        // Tampilkan maksimal 10 pengaduan terbaru.
+        int limit = Math.min(10, complaints.size());
 
         recentTable.setItems(
                 FXCollections.observableArrayList(
                         complaints.subList(0, limit)
                 )
         );
+
+        // Tinggi tabel dibatasi agar area tabel yang dapat di-scroll,
+        // bukan seluruh dashboard.
+        recentTable.setPrefHeight(250);
+        recentTable.setMinHeight(150);
+        recentTable.setMaxHeight(250);
 
         Button listButton =
                 actionButton("Lihat Semua Pengaduan", TEAL);
@@ -304,23 +312,55 @@ public class OfficerDashboard {
                 "Belum ada pengaduan yang tersedia."
         );
 
+        // Header, deskripsi, dan empat kartu statistik tetap berada
+        // di bagian atas dan tidak ikut di-scroll.
+        Label heading = (Label) contentArea.getChildren().get(0);
+        Label description = (Label) contentArea.getChildren().get(1);
+
+        VBox fixedHeader = new VBox(14);
+        fixedHeader.setPadding(new Insets(22, 34, 12, 34));
+        fixedHeader.setStyle("-fx-background-color: " + BACKGROUND + ";");
+        fixedHeader.getChildren().addAll(
+                heading,
+                description,
+                statistics
+        );
+
+        // Hanya bagian Pengaduan Terbaru yang berada di area scroll.
+        VBox recentSection = new VBox(12);
+        recentSection.setMinHeight(0);
+        recentSection.setPadding(new Insets(8, 34, 12, 34));
+        recentSection.setStyle("-fx-background-color: " + BACKGROUND + ";");
+
         if (complaints.isEmpty()) {
-            contentArea.getChildren().addAll(
-                    statistics,
+            recentSection.getChildren().addAll(
                     recentTitle,
-                    emptyLabel,
-                    listButton
+                    emptyLabel
             );
         } else {
-            contentArea.getChildren().addAll(
-                    statistics,
+            recentSection.getChildren().addAll(
                     recentTitle,
-                    recentTable,
-                    listButton
+                    recentTable
             );
+            VBox.setVgrow(recentTable, Priority.ALWAYS);
         }
 
-        VBox.setVgrow(recentTable, Priority.ALWAYS);
+        HBox dashboardActionBar = new HBox(listButton);
+        dashboardActionBar.setAlignment(Pos.CENTER_LEFT);
+        dashboardActionBar.setPadding(new Insets(8, 34, 8, 34));
+        dashboardActionBar.setStyle(
+                "-fx-background-color: #F5F8FA;"
+                + "-fx-border-color: #DCE5EB transparent transparent transparent;"
+        );
+
+        BorderPane dashboardLayout = new BorderPane();
+        dashboardLayout.setMinHeight(0);
+        dashboardLayout.setTop(fixedHeader);
+        dashboardLayout.setCenter(recentSection);
+        dashboardLayout.setBottom(dashboardActionBar);
+        dashboardLayout.setStyle("-fx-background-color: " + BACKGROUND + ";");
+
+        root.setCenter(dashboardLayout);
     }
 
     private VBox createStatCard(
@@ -329,29 +369,66 @@ public class OfficerDashboard {
             String color
     ) {
 
-        VBox card = new VBox(12);
-        card.setPadding(new Insets(20));
-        card.setPrefWidth(220);
-        card.setMinHeight(105);
+        VBox card = new VBox(8);
+        card.setPadding(new Insets(20, 18, 18, 20));
+        card.setMinWidth(150);
+        card.setMaxWidth(Double.MAX_VALUE);
+        card.setMinHeight(120);
 
         card.setStyle(
                 "-fx-background-color: white;"
-                + "-fx-background-radius: 10;"
+                + "-fx-background-radius: 13;"
+                + "-fx-border-color: #E1E7EB;"
+                + "-fx-border-radius: 13;"
+                + "-fx-effect: dropshadow(gaussian, rgba(32,52,68,0.08), "
+                + "8, 0.12, 0, 2);"
         );
 
         Label number = new Label(value);
-        number.setFont(
-                Font.font("Arial", FontWeight.BOLD, 27)
-        );
+        number.setFont(Font.font("Arial", FontWeight.BOLD, 34));
         number.setTextFill(Color.web(color));
 
+        // Ikon mengikuti gaya kartu statistik pada Dashboard Warga.
+        String iconText = switch (title) {
+            case "Total Pengaduan" -> "▱";
+            case "Sedang Diproses" -> "◷";
+            case "Selesai" -> "✓";
+            default -> "⊗";
+        };
+
+        Label icon = new Label(iconText);
+        icon.setFont(Font.font("Arial", FontWeight.BOLD, 23));
+        icon.setTextFill(Color.web(color));
+        icon.setAlignment(Pos.CENTER);
+        icon.setMinSize(42, 42);
+        icon.setStyle(
+                "-fx-background-color: " + iconBackground(color) + ";"
+                + "-fx-background-radius: 11;"
+        );
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        HBox valueRow = new HBox(number, spacer, icon);
+        valueRow.setAlignment(Pos.CENTER_LEFT);
+
         Label name = new Label(title);
-        name.setFont(Font.font("Arial", 13));
+        name.setFont(Font.font("Arial", 14));
         name.setTextFill(Color.web(TEXT));
 
-        card.getChildren().addAll(number, name);
+        card.getChildren().addAll(valueRow, name);
+        HBox.setHgrow(card, Priority.ALWAYS);
 
         return card;
+    }
+
+    private String iconBackground(String color) {
+        return switch (color) {
+            case "#D69B36" -> "#FFF3D7";
+            case "#2A9D8F" -> "#DFF4EC";
+            case "#C65B5B" -> "#FCE6E6";
+            default -> "#E4F0F8";
+        };
     }
 
     // ================= DAFTAR PENGADUAN =================
@@ -388,11 +465,11 @@ public class OfficerDashboard {
         assignButton.setOnAction(e -> assignComplaint());
 
         Button followUpButton =
-                actionButton("Tindak Lanjut", TEAL);
+                actionButton("Tindak Lanjut", NAVY);
         followUpButton.setOnAction(e -> addFollowUp());
 
         Button confirmButton =
-                actionButton("Minta Konfirmasi", NAVY);
+                actionButton("Minta Konfirmasi", TEAL);
         confirmButton.setOnAction(e -> requestConfirmation());
 
         Button responseButton =
@@ -425,13 +502,45 @@ public class OfficerDashboard {
                 "-fx-background-color: transparent;"
         );
 
-        contentArea.getChildren().addAll(
-                infoLabel,
-                table,
-                actionScroll
+        // Judul dan jumlah pengaduan tetap berada di atas.
+        // TableView mengelola scroll barisnya sendiri sehingga header kolom
+        // (ID, Judul, Kategori, Status, Tanggal) tidak ikut menghilang.
+        VBox listHeader = new VBox(12);
+        listHeader.setPadding(new Insets(32, 34, 14, 34));
+        listHeader.setStyle("-fx-background-color: " + BACKGROUND + ";");
+        listHeader.getChildren().addAll(
+                (Label) contentArea.getChildren().get(0),
+                (Label) contentArea.getChildren().get(1),
+                infoLabel
         );
 
+        // Beri jarak kiri dan kanan pada tabel agar sejajar dengan
+        // konten dashboard dan tidak menempel pada sidebar/jendela.
+        VBox tableContainer = new VBox(table);
+        tableContainer.setPadding(new Insets(0, 34, 0, 34));
+        tableContainer.setFillWidth(true);
+        tableContainer.setMinHeight(0);
+        tableContainer.setStyle("-fx-background-color: " + BACKGROUND + ";");
         VBox.setVgrow(table, Priority.ALWAYS);
+
+        BorderPane listLayout = new BorderPane();
+        listLayout.setTop(listHeader);
+        listLayout.setCenter(tableContainer);
+        listLayout.setBottom(actionScroll);
+        listLayout.setStyle("-fx-background-color: " + BACKGROUND + ";");
+
+        table.setColumnResizePolicy(
+                TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
+        );
+
+        actionScroll.setFitToHeight(true);
+        actionScroll.setPadding(new Insets(10, 34, 12, 34));
+        actionScroll.setStyle(
+                "-fx-background-color: #F5F8FA;"
+                + "-fx-border-color: #DCE5EB transparent transparent transparent;"
+        );
+
+        root.setCenter(listLayout);
     }
 
     // ================= TABLE =================
@@ -1183,11 +1292,19 @@ public class OfficerDashboard {
                 Font.font("Arial", FontWeight.BOLD, 12)
         );
         button.setPadding(new Insets(10, 15, 10, 15));
+        button.setMinHeight(42);
 
+        // Warna tombol solid dan selang-seling sesuai tema ADUIN.
+        // NAVY (#173B63) dan TEAL (#2A9D8F).
         button.setStyle(
                 "-fx-background-color: " + color + ";"
-                + "-fx-background-radius: 6;"
+                + "-fx-background-radius: 8;"
+                + "-fx-border-radius: 8;"
+                + "-fx-border-color: transparent;"
+                + "-fx-border-width: 1;"
                 + "-fx-cursor: hand;"
+                + "-fx-effect: dropshadow(gaussian, rgba(23,59,99,0.12), "
+                + "5, 0.10, 0, 1);"
         );
 
         return button;

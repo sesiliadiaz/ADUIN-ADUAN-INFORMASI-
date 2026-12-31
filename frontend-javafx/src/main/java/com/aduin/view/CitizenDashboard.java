@@ -44,7 +44,6 @@ public class CitizenDashboard {
 
     private final String NAVY = "#173B63";
     private final String TEAL = "#2A9D8F";
-    private final String BG = "#EAF1F7";
     private final String TEXT = "#263445";
 
     private Stage stage;
@@ -229,6 +228,8 @@ public class CitizenDashboard {
     private void setContent(String title, String subtitle) {
 
         content = new VBox(18);
+        content.setMaxWidth(Double.MAX_VALUE);
+        content.setFillWidth(true);
         content.setPadding(new Insets(32, 34, 36, 34));
         content.setStyle(
             "-fx-background-color: linear-gradient(to bottom right, "
@@ -249,11 +250,19 @@ public class CitizenDashboard {
         ScrollPane scroll = new ScrollPane(content);
         scroll.setFitToWidth(true);
         scroll.setFitToHeight(false);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         scroll.setStyle(
-            "-fx-background: " + BG + ";"
-            + "-fx-background-color: " + BG + ";"
+            "-fx-background: linear-gradient(to bottom right, #F5F8FA, #EDF3F7);"
+            + "-fx-background-color: linear-gradient(to bottom right, #F5F8FA, #EDF3F7);"
             + "-fx-border-color: transparent;"
         );
+
+        // Pastikan kanvas halaman memenuhi tinggi area kerja yang tersedia,
+        // meskipun isi formulir lebih pendek daripada tinggi jendela.
+        scroll.viewportBoundsProperty().addListener((observable, oldBounds, newBounds) -> {
+            content.setMinHeight(newBounds.getHeight());
+        });
 
         root.setCenter(scroll);
     }
@@ -457,37 +466,42 @@ public class CitizenDashboard {
         card.setPadding(new Insets(20, 18, 18, 20));
         card.setMinWidth(150);
         card.setMaxWidth(Double.MAX_VALUE);
+        card.setMinHeight(120);
 
         card.setStyle(
-            "-fx-background-color: white;"
-            + "-fx-background-radius: 13;"
-            + "-fx-border-color: #E1E7EB;"
-            + "-fx-border-radius: 13;"
-            + "-fx-effect: dropshadow(gaussian, rgba(32,52,68,0.08), "
-            + "8, 0.12, 0, 2);"
+                "-fx-background-color: white;"
+                + "-fx-background-radius: 13;"
+                + "-fx-border-color: #E1E7EB;"
+                + "-fx-border-radius: 13;"
+                + "-fx-effect: dropshadow(gaussian, rgba(32,52,68,0.08), "
+                + "8, 0.12, 0, 2);"
         );
 
         Label number = new Label(value);
         number.setFont(Font.font("Arial", FontWeight.BOLD, 34));
         number.setTextFill(Color.web(color));
 
+        // Ikon mengikuti gaya kartu statistik pada Dashboard Warga.
         String iconText = switch (title) {
             case "Total Pengaduan" -> "▱";
             case "Sedang Diproses" -> "◷";
             case "Selesai" -> "✓";
             default -> "⊗";
         };
+
         Label icon = new Label(iconText);
         icon.setFont(Font.font("Arial", FontWeight.BOLD, 23));
         icon.setTextFill(Color.web(color));
         icon.setAlignment(Pos.CENTER);
         icon.setMinSize(42, 42);
         icon.setStyle(
-            "-fx-background-color: " + iconBackground(color) + ";"
-            + "-fx-background-radius: 11;"
+                "-fx-background-color: " + iconBackground(color) + ";"
+                + "-fx-background-radius: 11;"
         );
+
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
+
         HBox valueRow = new HBox(number, spacer, icon);
         valueRow.setAlignment(Pos.CENTER_LEFT);
 
@@ -685,11 +699,14 @@ public class CitizenDashboard {
 
             TextField titleField = new TextField();
             titleField.setPromptText("Masukkan judul pengaduan");
+            titleField.setMaxWidth(Double.MAX_VALUE);
 
             TextField locationField = new TextField();
             locationField.setPromptText("Masukkan lokasi kejadian");
+            locationField.setMaxWidth(Double.MAX_VALUE);
 
             TextArea descriptionField = new TextArea();
+            descriptionField.setMaxWidth(Double.MAX_VALUE);
             descriptionField.setPromptText(
                 "Jelaskan pengaduan Anda..."
             );
@@ -1824,7 +1841,9 @@ public class CitizenDashboard {
 
         VBox form = new VBox(12);
         form.setPadding(new Insets(25));
-        form.setMaxWidth(650);
+        form.setMaxWidth(Double.MAX_VALUE);
+        form.setMinWidth(0);
+        VBox.setVgrow(form, Priority.NEVER);
 
         form.setStyle(
             "-fx-background-color: white;"

@@ -277,17 +277,17 @@ public class AdminDashboard {
                 createStatCard(
                         "Menunggu Verifikasi",
                         pendingValue,
-                        "#D97706"
+                        "#D69B36"
                 ),
                 createStatCard(
                         "Sedang Diproses",
                         processValue,
-                        TEAL
+                        "#D69B36"
                 ),
                 createStatCard(
                         "Selesai",
                         completedValue,
-                        "#39845A"
+                        TEAL
                 )
         );
 
@@ -1620,35 +1620,69 @@ public class AdminDashboard {
             String color) {
 
         VBox card = new VBox(8);
-
-        card.setPadding(new Insets(16));
-        card.setMinWidth(0);
+        card.setPadding(new Insets(20, 18, 18, 20));
+        card.setMinWidth(150);
         card.setMaxWidth(Double.MAX_VALUE);
+        card.setMinHeight(120);
 
         card.setStyle(
                 "-fx-background-color: white;"
-                + "-fx-background-radius: 10;"
-                + "-fx-border-color: #E0E6ED;"
-                + "-fx-border-radius: 10;"
+                + "-fx-background-radius: 13;"
+                + "-fx-border-color: #E1E7EB;"
+                + "-fx-border-radius: 13;"
+                + "-fx-effect: dropshadow(gaussian, rgba(32,52,68,0.08), "
+                + "8, 0.12, 0, 2);"
         );
 
-        Label heading = new Label(title);
-
-        heading.setFont(Font.font("Arial", 12));
-        heading.setTextFill(Color.web(TEXT));
-        heading.setWrapText(true);
-
-        value.setFont(
-                Font.font("Arial", FontWeight.BOLD, 25)
-        );
-
+        // Warna angka dipaksa melalui CSS inline agar konsisten
+        // dengan kartu statistik pada Dashboard Officer dan Citizen.
+        value.setFont(Font.font("Arial", FontWeight.BOLD, 34));
         value.setTextFill(Color.web(color));
+        value.setStyle("-fx-text-fill: " + color + ";");
 
-        card.getChildren().addAll(heading, value);
+        String iconText = switch (title) {
+            case "Total Pengaduan" -> "▱";
+            case "Menunggu Verifikasi" -> "◷";
+            case "Sedang Diproses" -> "↻";
+            case "Selesai" -> "✓";
+            default -> "⊗";
+        };
 
+        Label icon = new Label(iconText);
+        icon.setFont(Font.font("Arial", FontWeight.BOLD, 23));
+        icon.setTextFill(Color.web(color));
+        icon.setAlignment(Pos.CENTER);
+        icon.setMinSize(42, 42);
+        icon.setStyle(
+                "-fx-text-fill: " + color + ";"
+                + "-fx-background-color: " + iconBackground(color) + ";"
+                + "-fx-background-radius: 11;"
+        );
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        HBox valueRow = new HBox(value, spacer, icon);
+        valueRow.setAlignment(Pos.CENTER_LEFT);
+
+        Label name = new Label(title);
+        name.setFont(Font.font("Arial", 14));
+        name.setTextFill(Color.web(TEXT));
+        name.setWrapText(true);
+
+        card.getChildren().addAll(valueRow, name);
         HBox.setHgrow(card, Priority.ALWAYS);
 
         return card;
+    }
+
+    private String iconBackground(String color) {
+        return switch (color) {
+            case "#D69B36" -> "#FFF3D7";
+            case "#2A9D8F" -> "#DFF4EC";
+            case "#C65B5B" -> "#FCE6E6";
+            default -> "#E4F0F8";
+        };
     }
 
     // ================= LOAD COMPLAINTS =================
