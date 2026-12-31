@@ -90,10 +90,11 @@ public class AdminDashboard {
         );
 
         root.setLeft(createSidebar());
+        root.setTop(createHeader());
         showDashboardPage();
 
         stage.setTitle("ADUIN - Dashboard Admin");
-        stage.setScene(new Scene(root, 1100, 680));
+        stage.setScene(new Scene(root, 1200, 780));
         stage.setResizable(true);
         stage.centerOnScreen();
         stage.show();
@@ -105,78 +106,126 @@ public class AdminDashboard {
 
     private VBox createSidebar() {
 
-        VBox sidebar = new VBox(20);
-
-        sidebar.setPadding(new Insets(30, 20, 20, 20));
-        sidebar.setPrefWidth(230);
+        VBox sidebar = new VBox(13);
+        sidebar.setPadding(new Insets(28, 16, 24, 16));
+        sidebar.setPrefWidth(252);
+        sidebar.setMinWidth(252);
+        sidebar.setMaxWidth(252);
         sidebar.setStyle(
-                "-fx-background-color: " + NAVY + ";"
+                "-fx-background-color: linear-gradient(to bottom, "
+                + "#173B63 0%, #164F6B 57%, #167C82 100%);"
         );
 
-        Label logo = new Label("ADUIN");
-        logo.setFont(Font.font("Arial", FontWeight.BOLD, 30));
+        Label logo = new Label("◈  ADUIN");
+        logo.setFont(Font.font("Arial", FontWeight.BOLD, 29));
         logo.setTextFill(Color.WHITE);
 
         Label subtitle = new Label("Aduan & Informasi");
+        subtitle.setFont(Font.font("Arial", 14));
         subtitle.setTextFill(Color.web("#DCE8F5"));
+        VBox brand = new VBox(2, logo, subtitle);
+        brand.setPadding(new Insets(2, 0, 20, 2));
 
         Separator separator = new Separator();
+        separator.setStyle("-fx-opacity: 0.55;");
 
-        Button dashboardButton = menuButton("Dashboard");
+        Button dashboardButton = menuButton("▦", "Dashboard");
         dashboardButton.setOnAction(e -> {
             showDashboardPage();
             loadComplaints();
         });
 
-        Button usersButton = menuButton("Manajemen Pengguna");
+        Button usersButton = menuButton("♙", "Manajemen Pengguna");
         usersButton.setOnAction(e -> {
             showUsersPage();
             loadUsers(1);
         });
 
-        Button masterDataButton = menuButton("Data Master");
+        Button masterDataButton = menuButton("▤", "Data Master");
         masterDataButton.setOnAction(e -> showMasterDataPage());
 
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
 
-        Button logoutButton = menuButton("Logout");
-
+        Button logoutButton = menuButton("↪", "Logout");
         logoutButton.setOnAction(e -> {
             ApiClient.clearSession();
             onLogout.run();
         });
 
         sidebar.getChildren().addAll(
-                logo,
-                subtitle,
-                separator,
-                dashboardButton,
-                usersButton,
-                masterDataButton,
-                spacer,
-                logoutButton
+                brand, separator, dashboardButton, usersButton,
+                masterDataButton, spacer, logoutButton
         );
-
         return sidebar;
     }
 
-    private Button menuButton(String text) {
+    private Button menuButton(String icon, String text) {
+        Label iconLabel = new Label(icon);
+        iconLabel.setMinWidth(22);
+        iconLabel.setAlignment(Pos.CENTER);
+        iconLabel.setFont(Font.font("Segoe UI Symbol", FontWeight.NORMAL, 17));
+        iconLabel.setTextFill(Color.WHITE);
 
-        Button button = new Button(text);
+        Label textLabel = new Label(text);
+        textLabel.setFont(Font.font("Arial", 14));
+        textLabel.setTextFill(Color.WHITE);
 
+        HBox graphic = new HBox(13, iconLabel, textLabel);
+        graphic.setAlignment(Pos.CENTER_LEFT);
+
+        Button button = new Button();
+        button.setGraphic(graphic);
         button.setMaxWidth(Double.MAX_VALUE);
         button.setAlignment(Pos.CENTER_LEFT);
-        button.setTextFill(Color.WHITE);
-        button.setFont(Font.font("Arial", 14));
-
+        button.setPrefHeight(48);
         button.setStyle(
                 "-fx-background-color: transparent;"
+                + "-fx-background-radius: 10;"
                 + "-fx-cursor: hand;"
-                + "-fx-padding: 12;"
+                + "-fx-padding: 10 13;"
         );
 
+        button.setOnMouseEntered(e -> button.setStyle(
+                "-fx-background-color: rgba(255,255,255,0.16);"
+                + "-fx-background-radius: 10;"
+                + "-fx-cursor: hand;"
+                + "-fx-padding: 10 13;"
+        ));
+
+        button.setOnMouseExited(e -> button.setStyle(
+                "-fx-background-color: transparent;"
+                + "-fx-background-radius: 10;"
+                + "-fx-cursor: hand;"
+                + "-fx-padding: 10 13;"
+        ));
+
         return button;
+    }
+    private HBox createHeader() {
+        HBox header = new HBox();
+        header.setAlignment(Pos.CENTER_RIGHT);
+        header.setPadding(new Insets(14, 30, 14, 30));
+        header.setSpacing(10);
+        header.setStyle(
+                "-fx-background-color: white;"
+                + "-fx-border-color: transparent transparent #E4E9ED transparent;"
+        );
+
+        Label userIcon = new Label("♙");
+        userIcon.setFont(Font.font("Arial", 20));
+        userIcon.setTextFill(Color.web("#526678"));
+
+        Label role = new Label("Administrator  |  Admin");
+        role.setFont(Font.font("Arial", FontWeight.BOLD, 14));
+        role.setTextFill(Color.web(NAVY));
+
+        Label dropdown = new Label("⌄");
+        dropdown.setFont(Font.font("Arial", 17));
+        dropdown.setTextFill(Color.web("#71808D"));
+
+        header.getChildren().addAll(userIcon, role, dropdown);
+        return header;
     }
 
     private void setScrollableContent(VBox content) {
@@ -184,6 +233,7 @@ public class AdminDashboard {
         scroll.setFitToWidth(true);
         scroll.setFitToHeight(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setFitToHeight(false);
         scroll.setStyle(
                 "-fx-background: " + BACKGROUND + ";"
                 + "-fx-background-color: " + BACKGROUND + ";"
@@ -196,18 +246,22 @@ public class AdminDashboard {
     private void showDashboardPage() {
 
         VBox content = new VBox(18);
-        content.setPadding(new Insets(30));
+        content.setPadding(new Insets(32, 34, 36, 34));
+        content.setStyle(
+                "-fx-background-color: linear-gradient(to bottom right, "
+                + "#F5F8FA, #EDF3F7);"
+        );
 
         Label title = new Label("Dashboard Admin");
-        title.setFont(Font.font("Arial", FontWeight.BOLD, 26));
-        title.setTextFill(Color.web(NAVY));
+        title.setFont(Font.font("Arial", FontWeight.BOLD, 29));
+        title.setTextFill(Color.web("#142C43"));
 
         Label subtitle = new Label(
                 "Pantau seluruh pengaduan yang masuk ke ADUIN."
         );
 
-        subtitle.setFont(Font.font("Arial", 14));
-        subtitle.setTextFill(Color.web(TEXT));
+        subtitle.setFont(Font.font("Arial", 16));
+        subtitle.setTextFill(Color.web("#657583"));
 
         HBox cards = new HBox(15);
 
@@ -250,10 +304,16 @@ public class AdminDashboard {
         activityList.setMaxHeight(160);
 
         complaintTable = new TableView<>();
+        complaintTable.setStyle(
+                "-fx-background-color: white;"
+                + "-fx-background-radius: 13;"
+                + "-fx-border-color: #E1E8EE;"
+                + "-fx-border-radius: 13;"
+        );
         complaintTable.setItems(complaints);
 
         complaintTable.setColumnResizePolicy(
-                TableView.CONSTRAINED_RESIZE_POLICY
+                TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
         );
 
         TableColumn<JsonObject, String> idColumn =
@@ -310,14 +370,12 @@ public class AdminDashboard {
                 )
         );
 
-        complaintTable.getColumns().addAll(
-                idColumn,
-                titleColumn,
-                categoryColumn,
-                institutionColumn,
-                statusColumn,
-                dateColumn
-        );
+        complaintTable.getColumns().add(idColumn);
+        complaintTable.getColumns().add(titleColumn);
+        complaintTable.getColumns().add(categoryColumn);
+        complaintTable.getColumns().add(institutionColumn);
+        complaintTable.getColumns().add(statusColumn);
+        complaintTable.getColumns().add(dateColumn);
 
         Button refreshButton = new Button("Muat Ulang Data");
 
@@ -352,17 +410,22 @@ public class AdminDashboard {
     private void showUsersPage() {
 
         VBox content = new VBox(18);
-        content.setPadding(new Insets(30));
+        content.setPadding(new Insets(32, 34, 36, 34));
+        content.setStyle(
+                "-fx-background-color: linear-gradient(to bottom right, "
+                + "#F5F8FA, #EDF3F7);"
+        );
 
         Label title = new Label("Manajemen Pengguna");
-        title.setFont(Font.font("Arial", FontWeight.BOLD, 26));
-        title.setTextFill(Color.web(NAVY));
+        title.setFont(Font.font("Arial", FontWeight.BOLD, 29));
+        title.setTextFill(Color.web("#142C43"));
 
         Label subtitle = new Label(
                 "Kelola akun petugas dan administrator ADUIN."
         );
 
-        subtitle.setTextFill(Color.web(TEXT));
+        subtitle.setFont(Font.font("Arial", 16));
+        subtitle.setTextFill(Color.web("#657583"));
 
         Label description = new Label(
                 "Cari, filter, dan kelola akun masyarakat, petugas, serta administrator."
@@ -389,10 +452,16 @@ public class AdminDashboard {
         HBox.setHgrow(userSearchField, Priority.ALWAYS);
 
         userTable = new TableView<>();
+        userTable.setStyle(
+                "-fx-background-color: white;"
+                + "-fx-background-radius: 13;"
+                + "-fx-border-color: #E1E8EE;"
+                + "-fx-border-radius: 13;"
+        );
         userTable.setItems(users);
 
         userTable.setColumnResizePolicy(
-                TableView.CONSTRAINED_RESIZE_POLICY
+                TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
         );
 
         TableColumn<JsonObject, String> idColumn =
@@ -449,14 +518,12 @@ public class AdminDashboard {
                 )
         );
 
-        userTable.getColumns().addAll(
-                idColumn,
-                nameColumn,
-                emailColumn,
-                roleColumn,
-                institutionColumn,
-                createdColumn
-        );
+        userTable.getColumns().add(idColumn);
+        userTable.getColumns().add(nameColumn);
+        userTable.getColumns().add(emailColumn);
+        userTable.getColumns().add(roleColumn);
+        userTable.getColumns().add(institutionColumn);
+        userTable.getColumns().add(createdColumn);
 
         Button addButton = new Button("Tambah Pengguna");
         Button editButton = new Button("Edit Pengguna");
@@ -538,16 +605,21 @@ public class AdminDashboard {
 
     private void showMasterDataPage() {
         VBox content = new VBox(18);
-        content.setPadding(new Insets(30));
+        content.setPadding(new Insets(32, 34, 36, 34));
+        content.setStyle(
+                "-fx-background-color: linear-gradient(to bottom right, "
+                + "#F5F8FA, #EDF3F7);"
+        );
 
         Label title = new Label("Master Data");
-        title.setFont(Font.font("Arial", FontWeight.BOLD, 26));
-        title.setTextFill(Color.web(NAVY));
+        title.setFont(Font.font("Arial", FontWeight.BOLD, 29));
+        title.setTextFill(Color.web("#142C43"));
 
         Label subtitle = new Label(
                 "Kelola kategori pengaduan, instansi, dan wilayah."
         );
-        subtitle.setTextFill(Color.web(TEXT));
+        subtitle.setFont(Font.font("Arial", 16));
+        subtitle.setTextFill(Color.web("#657583"));
 
         masterEntityFilter = new ComboBox<>();
         masterEntityFilter.getItems().addAll(
@@ -568,9 +640,15 @@ public class AdminDashboard {
         filters.setAlignment(Pos.CENTER_LEFT);
 
         masterTable = new TableView<>();
+        masterTable.setStyle(
+                "-fx-background-color: white;"
+                + "-fx-background-radius: 13;"
+                + "-fx-border-color: #E1E8EE;"
+                + "-fx-border-radius: 13;"
+        );
         masterTable.setItems(masterItems);
         masterTable.setColumnResizePolicy(
-                TableView.CONSTRAINED_RESIZE_POLICY
+                TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN
         );
         masterTable.setPrefHeight(420);
         configureMasterColumns();

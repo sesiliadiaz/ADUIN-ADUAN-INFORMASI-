@@ -60,11 +60,12 @@ public class OfficerDashboard {
         root.setStyle("-fx-background-color: " + BACKGROUND + ";");
 
         root.setLeft(createSidebar());
+        root.setTop(createHeader());
 
         contentArea = new VBox();
         root.setCenter(contentArea);
 
-        Scene scene = new Scene(root, 1100, 680);
+        Scene scene = new Scene(root, 1200, 780);
 
         stage.setTitle("ADUIN - Dashboard Officer");
         stage.setScene(scene);
@@ -80,80 +81,117 @@ public class OfficerDashboard {
 
     private VBox createSidebar() {
 
-        VBox sidebar = new VBox(20);
-        sidebar.setPadding(new Insets(30, 20, 20, 20));
-        sidebar.setPrefWidth(230);
-        sidebar.setStyle("-fx-background-color: " + NAVY + ";");
+        VBox sidebar = new VBox(13);
+        sidebar.setPadding(new Insets(28, 16, 24, 16));
+        sidebar.setPrefWidth(252);
+        sidebar.setMinWidth(252);
+        sidebar.setMaxWidth(252);
+        sidebar.setStyle(
+                "-fx-background-color: linear-gradient(to bottom, "
+                + "#173B63 0%, #164F6B 57%, #167C82 100%);"
+        );
 
-        Label logo = new Label("ADUIN");
-        logo.setFont(Font.font("Arial", FontWeight.BOLD, 30));
+        Label logo = new Label("◈  ADUIN");
+        logo.setFont(Font.font("Arial", FontWeight.BOLD, 29));
         logo.setTextFill(Color.WHITE);
 
         Label subtitle = new Label("Aduan & Informasi");
+        subtitle.setFont(Font.font("Arial", 14));
         subtitle.setTextFill(Color.web("#DCE8F5"));
 
-        Separator separator = new Separator();
+        VBox brand = new VBox(2, logo, subtitle);
+        brand.setPadding(new Insets(2, 0, 20, 2));
 
-        Button dashboardButton = menuButton("Dashboard");
+        Separator separator = new Separator();
+        separator.setStyle("-fx-opacity: 0.55;");
+
+        Button dashboardButton = menuButton("▦", "Dashboard");
         dashboardButton.setOnAction(e -> showDashboard());
 
-        Button complaintButton = menuButton("Daftar Pengaduan");
+        Button complaintButton = menuButton("▱", "Daftar Pengaduan");
         complaintButton.setOnAction(e -> showComplaintList());
 
-        Button logoutButton = menuButton("Logout");
+        Region spacer = new Region();
+        VBox.setVgrow(spacer, Priority.ALWAYS);
+
+        Button logoutButton = menuButton("↪", "Logout");
         logoutButton.setOnAction(e -> {
             ApiClient.clearSession();
             onLogout.run();
         });
 
-        Region spacer = new Region();
-        VBox.setVgrow(spacer, Priority.ALWAYS);
-
         sidebar.getChildren().addAll(
-                logo,
-                subtitle,
-                separator,
-                dashboardButton,
-                complaintButton,
-                spacer,
-                logoutButton
+                brand, separator, dashboardButton, complaintButton, spacer, logoutButton
         );
-
         return sidebar;
     }
 
-    private Button menuButton(String text) {
+    private Button menuButton(String icon, String text) {
+        Label iconLabel = new Label(icon);
+        iconLabel.setMinWidth(22);
+        iconLabel.setAlignment(Pos.CENTER);
+        iconLabel.setFont(Font.font("Segoe UI Symbol", FontWeight.NORMAL, 17));
+        iconLabel.setTextFill(Color.WHITE);
 
-        Button button = new Button(text);
+        Label textLabel = new Label(text);
+        textLabel.setFont(Font.font("Arial", 14));
+        textLabel.setTextFill(Color.WHITE);
+
+        HBox graphic = new HBox(13, iconLabel, textLabel);
+        graphic.setAlignment(Pos.CENTER_LEFT);
+
+        Button button = new Button();
+        button.setGraphic(graphic);
         button.setMaxWidth(Double.MAX_VALUE);
         button.setAlignment(Pos.CENTER_LEFT);
-        button.setTextFill(Color.WHITE);
-        button.setFont(Font.font("Arial", 14));
-
+        button.setPrefHeight(48);
         button.setStyle(
                 "-fx-background-color: transparent;"
+                + "-fx-background-radius: 10;"
                 + "-fx-cursor: hand;"
-                + "-fx-padding: 12;"
+                + "-fx-padding: 10 13;"
         );
 
-        button.setOnMouseEntered(e ->
-                button.setStyle(
-                        "-fx-background-color: " + TEAL + ";"
-                        + "-fx-text-fill: white;"
-                        + "-fx-background-radius: 7;"
-                        + "-fx-padding: 12;"
-                )
-        );
+        button.setOnMouseEntered(e -> button.setStyle(
+                "-fx-background-color: rgba(255,255,255,0.16);"
+                + "-fx-background-radius: 10;"
+                + "-fx-cursor: hand;"
+                + "-fx-padding: 10 13;"
+        ));
 
-        button.setOnMouseExited(e ->
-                button.setStyle(
-                        "-fx-background-color: transparent;"
-                        + "-fx-text-fill: white;"
-                        + "-fx-padding: 12;"
-                )
-        );
+        button.setOnMouseExited(e -> button.setStyle(
+                "-fx-background-color: transparent;"
+                + "-fx-background-radius: 10;"
+                + "-fx-cursor: hand;"
+                + "-fx-padding: 10 13;"
+        ));
 
         return button;
+    }
+    private HBox createHeader() {
+        HBox header = new HBox();
+        header.setAlignment(Pos.CENTER_RIGHT);
+        header.setPadding(new Insets(14, 30, 14, 30));
+        header.setSpacing(10);
+        header.setStyle(
+                "-fx-background-color: white;"
+                + "-fx-border-color: transparent transparent #E4E9ED transparent;"
+        );
+
+        Label userIcon = new Label("♙");
+        userIcon.setFont(Font.font("Arial", 20));
+        userIcon.setTextFill(Color.web("#526678"));
+
+        Label role = new Label("Petugas  |  Officer");
+        role.setFont(Font.font("Arial", FontWeight.BOLD, 14));
+        role.setTextFill(Color.web(NAVY));
+
+        Label dropdown = new Label("⌄");
+        dropdown.setFont(Font.font("Arial", 17));
+        dropdown.setTextFill(Color.web("#71808D"));
+
+        header.getChildren().addAll(userIcon, role, dropdown);
+        return header;
     }
 
     // ================= CONTENT HELPER =================
@@ -161,18 +199,19 @@ public class OfficerDashboard {
     private void setContent(String title, String subtitle) {
 
         contentArea = new VBox(18);
-        contentArea.setPadding(new Insets(30));
+        contentArea.setPadding(new Insets(32, 34, 36, 34));
         contentArea.setStyle(
-                "-fx-background-color: " + BACKGROUND + ";"
+                "-fx-background-color: linear-gradient(to bottom right, "
+                + "#F5F8FA, #EDF3F7);"
         );
 
         Label heading = new Label(title);
-        heading.setFont(Font.font("Arial", FontWeight.BOLD, 26));
-        heading.setTextFill(Color.web(NAVY));
+        heading.setFont(Font.font("Arial", FontWeight.BOLD, 29));
+        heading.setTextFill(Color.web("#142C43"));
 
         Label description = new Label(subtitle);
-        description.setFont(Font.font("Arial", 14));
-        description.setTextFill(Color.web(TEXT));
+        description.setFont(Font.font("Arial", 16));
+        description.setTextFill(Color.web("#657583"));
 
         contentArea.getChildren().addAll(heading, description);
 

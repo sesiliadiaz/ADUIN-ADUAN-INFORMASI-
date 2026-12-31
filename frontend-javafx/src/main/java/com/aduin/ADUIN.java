@@ -39,8 +39,21 @@ public class ADUIN extends Application {
     @Override
     public void start(Stage stage) {
         primaryStage = stage;
+
+        // Gunakan window normal agar title bar dan tombol Close Windows terlihat.
+        stage.setFullScreen(false);
+        stage.setMaximized(false);
+        stage.setResizable(true);
+
         showLoginPage();
         stage.show();
+
+        // Ukuran awal yang lebih sesuai untuk layar laptop.
+        stage.setWidth(1100);
+        stage.setHeight(680);
+        stage.setMinWidth(980);
+        stage.setMinHeight(620);
+        stage.centerOnScreen();
     }
 
     // ================= LOGIN PAGE =================
@@ -50,9 +63,9 @@ public class ADUIN extends Application {
         StackPane leftPanel = createBrandPanel();
 
         StackPane rightPanel = new StackPane();
-        rightPanel.setPrefWidth(770);
-        rightPanel.setMinWidth(770);
-        rightPanel.setMaxWidth(770);
+        rightPanel.setPrefWidth(610);
+        rightPanel.setMinWidth(490);
+        rightPanel.setMaxWidth(Double.MAX_VALUE);
         rightPanel.setStyle(
                 "-fx-background-color: linear-gradient(to bottom right, "
                 + "#FFFFFF, #F1F6FA);"
@@ -330,13 +343,14 @@ public class ADUIN extends Application {
                 footer);
         form.setAlignment(Pos.CENTER);
         form.setPadding(new Insets(45, 90, 30, 90));
-        form.setMaxWidth(Double.MAX_VALUE);
+        form.setMaxWidth(900);
+        form.setMinWidth(0);
 
         Pane decoration = createLoginDecoration();
         rightPanel.getChildren().addAll(decoration, form);
         StackPane.setAlignment(form, Pos.CENTER);
 
-        showPage(leftPanel, rightPanel, "ADUIN - Login", 1260, 780);
+        showPage(leftPanel, rightPanel, "ADUIN - Login", 1100, 680);
     }
 
     private Text createLinkText(String value) {
@@ -418,9 +432,10 @@ public class ADUIN extends Application {
         VBox rightPanel = new VBox(10);
         rightPanel.setAlignment(Pos.CENTER);
         rightPanel.setPadding(new Insets(25, 90, 25, 90));
-        rightPanel.setPrefWidth(770);
-        rightPanel.setMinWidth(770);
-        rightPanel.setMaxWidth(770);
+        rightPanel.setMaxWidth(Double.MAX_VALUE);
+        rightPanel.setPrefWidth(610);
+        rightPanel.setMinWidth(490);
+        rightPanel.setMaxWidth(Double.MAX_VALUE);
         rightPanel.setStyle(
                 "-fx-background-color: linear-gradient(to bottom right, "
                 + "#FFFFFF, #F1F6FA);"
@@ -597,8 +612,8 @@ public class ADUIN extends Application {
                 leftPanel,
                 rightPanel,
                 "ADUIN - Registrasi",
-                1260,
-                780
+                1100,
+                680
         );
     }
 
@@ -814,6 +829,8 @@ public class ADUIN extends Application {
     ) {
 
         HBox root = new HBox(leftPanel, rightPanel);
+        HBox.setHgrow(rightPanel, Priority.ALWAYS);
+        rightPanel.setMaxWidth(Double.MAX_VALUE);
 
         root.setBackground(
                 new Background(
@@ -828,8 +845,12 @@ public class ADUIN extends Application {
         Scene scene = new Scene(root, width, height);
 
         primaryStage.setTitle(title);
+        primaryStage.setFullScreen(false);
+        primaryStage.setMaximized(false);
         primaryStage.setScene(scene);
-        primaryStage.setResizable(false);
+        primaryStage.setResizable(true);
+        primaryStage.setWidth(width);
+        primaryStage.setHeight(height);
         primaryStage.centerOnScreen();
     }
 
