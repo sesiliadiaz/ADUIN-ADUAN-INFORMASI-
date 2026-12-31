@@ -243,23 +243,8 @@ public class CitizenDashboard {
         description.setFont(Font.font("Arial", 16));
         description.setTextFill(Color.web("#657583"));
 
-        if ("Selamat Datang di ADUIN!".equals(title)) {
-            Label banner = new Label("👋  Welcome banner");
-            banner.setFont(Font.font("Arial", 13));
-            banner.setTextFill(Color.web("#526678"));
-            banner.setPadding(new Insets(6, 11, 6, 11));
-            banner.setStyle(
-                "-fx-background-color: #E8EEF2;"
-                + "-fx-background-radius: 12;"
-                + "-fx-border-color: #D8E0E6;"
-                + "-fx-border-radius: 12;"
-            );
-            HBox headingRow = new HBox(12, heading, banner);
-            headingRow.setAlignment(Pos.CENTER_LEFT);
-            content.getChildren().addAll(headingRow, description);
-        } else {
-            content.getChildren().addAll(heading, description);
-        }
+        // Judul dan deskripsi ditampilkan tanpa welcome banner.
+        content.getChildren().addAll(heading, description);
 
         ScrollPane scroll = new ScrollPane(content);
         scroll.setFitToWidth(true);
